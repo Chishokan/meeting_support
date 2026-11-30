@@ -912,10 +912,10 @@ test('過去の実施データ：大問の合わない教科（数学）は、�
   assert.equal(withPastRules(plain), plain);
 });
 
-test('過去の実施データ：数学は資料の平均点・分布に＋5点したものを基準にする（初期値）。足す点は回ごとに変えられる', () => {
+test('過去の実施データ：数学は資料の平均点・分布に＋9点したものを基準にする（初期値）。足す点は回ごとに変えられる', () => {
   const p = PAST_EXAMS[0];
-  assert.deepEqual(p.defaultShift, { ma: 5 });
-  assert.deepEqual(pastShift(null, p), { ma: 5 });
+  assert.deepEqual(p.defaultShift, { ma: 9 });
+  assert.deepEqual(pastShift(null, p), { ma: 9 });
   assert.deepEqual(pastShift({ shift: { ma: 3 } }, p), { ma: 3 });
   assert.equal(pastSubjectMode(DEFAULT_SUBJECTS, p, { ma: 5 }, 'ma'), 'shift');
   assert.equal(pastSubjectMode(DEFAULT_SUBJECTS, p, {}, 'ma'), 'self');
@@ -939,16 +939,19 @@ test('過去の実施データ：数学は資料の平均点・分布に＋5点�
   assert.equal(a.mean.ja, 55.4);
   // 県内順位（推定）は、ずらした分布で数える（同じ得点なら順位の数字は大きくなる＝下がる）
   assert.ok(pastRank(a, 'ma', 50)!.rank > pastRank(p, 'ma', 50)!.rank);
-  // 換算の平均点：数学は 41.3、標準偏差 15.0（初期値の＋5点。shift を入れていない＝前に結んだ回も同じ）
+  // 換算の平均点：数学は 45.3、標準偏差 15.0（初期値の＋9点。shift を入れていない＝前に結んだ回も同じ）
   const e = exam({ outside: { source: 'x', n: 793, mean: { ...p.mean, ma: null }, sd: { ...p.sd, ma: null }, ref: p.id } });
   const w = withPastRules(e);
-  assert.equal(w.outside.mean.ma, 41.3);
+  assert.equal(w.outside.mean.ma, 45.3);
+  assert.equal(adjustPast(p, pastShift(null, p)).mean.ma, 45.3);
   assert.equal(w.outside.sd.ma, 15.0);
   const rows = [res({ s: { ma: [30, 15, 15, 16, 24] } }, w), res({ s: { ma: [10, 5, 5, 5, 5] } }, w)];
   const st = computeStats(w, rows);
   const f = reportFigures(st, st.rows.find((x) => x.r.id === rows[0].id)!).find((x) => x.key === 'ma')!;
-  assert.equal(f.mean, 41.3);
-  assert.ok(Math.abs(f.dev! - (50 + (10 * (100 - 41.3)) / 15)) < 1e-9 || f.dev === 75); // 75 で頭打ち
+  assert.equal(f.mean, 45.3);
+  assert.equal(f.dev, 75); // (100−45.3)÷15×10＋50 は 75 を超えるので 75 で頭打ち
+  const f2 = reportFigures(st, st.rows.find((x) => x.r.id === rows[1].id)!).find((x) => x.key === 'ma')!;
+  assert.ok(Math.abs(f2.dev! - (50 + (10 * (30 - 45.3)) / 15)) < 1e-9); // 30点 → 39.8
   // 足す点は保存できる（-100〜100、空欄は入れない）
   const c = cleanExam({ name: 'x', subjects: DEFAULT_SUBJECTS, outside: { ref: p.id, shift: { ma: '5', en: '', so: 'abc', sc: 200 } } });
   assert.ok(c.ok && JSON.stringify(c.value.outside.shift) === JSON.stringify({ ma: 5 }));
