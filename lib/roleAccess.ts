@@ -55,6 +55,7 @@ export const APP_PATHS: Record<RoleAppId, readonly string[]> = {
     '/api/yoko-qa', // ダッシュボードの「要項」のカード
     '/api/zoom/meetings', // 部門会議の Zoom ミーティングを開始する
     '/api/zoom/minutes', // Zoom の録画から部門会議の議事録を作る
+    '/api/news', // 総合メニューの「新着のお知らせ」（議事録・事前共有・数値報告の期限）
   ],
   // 智翔館AI（app/(ai)/）
   'chishokan-ai': ['/ai', '/api/chishokan-ai'],

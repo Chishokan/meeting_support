@@ -33,7 +33,7 @@ test('スタッフは会議DX・智翔館AI・イベント申込管理の画面�
     '/', '/dashboard', '/dept-minutes', '/numbers', '/chat', '/meeting-review', '/progress', '/progress/settings',
     '/task-report', '/task-coach', '/task-eval',
     '/api/dept-minutes', '/api/dept-minutes/preshare/confirm', '/api/dept-minutes/transcribe', '/api/progress/latest',
-    '/api/success', '/api/share-items', '/api/yoko-qa', '/api/zoom/meetings/start', '/api/zoom/minutes',
+    '/api/success', '/api/share-items', '/api/yoko-qa', '/api/zoom/meetings/start', '/api/zoom/minutes', '/api/news',
     '/ai', '/api/chishokan-ai', '/api/chishokan-ai/conversations', '/api/chishokan-ai/preshare',
     '/event', '/api/event', '/api/event/students',
   ]) {
