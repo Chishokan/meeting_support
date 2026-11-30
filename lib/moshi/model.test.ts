@@ -10,7 +10,7 @@ import {
   type MoshiExam, type MoshiResult, type Scores,
 } from './model.ts';
 import { REFERENCES, TO_REF, refJudgeLines, refSchoolByCode, refSchoolFor, referenceForDate, referenceUpTo } from './reference.ts';
-import { PAST_EXAMS, matchPastQuestions, pastBinOf, pastBinRange, pastExamById, pastMax, pastN, pastRank, pastSubjectsMatched, pastUsesKey, withPastRules } from './pastData.ts';
+import { PAST_EXAMS, adjustPast, matchPastQuestions, pastBinOf, pastBinRange, pastExamById, pastMax, pastN, pastRank, pastShift, pastSubjectMode, pastSubjectsMatched, pastUsesKey, shiftBins, statShift, withPastRules } from './pastData.ts';
 
 function exam(p: Partial<MoshiExam> = {}): MoshiExam {
   return {
@@ -883,14 +883,14 @@ test('過去の実施データ：回の大問と設問の行を結ぶ（2つの�
   assert.deepEqual(Object.fromEntries(ok), { ja: true, en: true, ma: false, so: true, sc: true });
 });
 
-test('過去の実施データ：大問の合わない教科（数学）は資料を使わず、この回の結果だけで出す', () => {
+test('過去の実施データ：大問の合わない教科（数学）は、足す点が無ければ資料を使わず、この回の結果だけで出す', () => {
   const p = PAST_EXAMS[0];
   assert.deepEqual(pastSubjectsMatched(DEFAULT_SUBJECTS, p), { ja: true, en: true, ma: false, so: true, sc: true });
   assert.equal(pastUsesKey(DEFAULT_SUBJECTS, p, 'ma'), false);
   assert.equal(pastUsesKey(DEFAULT_SUBJECTS, p, 'ja'), true);
   assert.equal(pastUsesKey(DEFAULT_SUBJECTS, p, 'k5'), true); // 三教科・五教科はいつも資料
-  // 換算の値から数学だけ外れる（ほかの教科・三教科・五教科は残る）
-  const e = exam({ outside: { source: 'x', n: 793, mean: { ...p.mean }, sd: { ...p.sd }, ref: p.id } });
+  // 足す点を空にした回（shift: {}）：換算の値から数学だけ外れる（ほかの教科・三教科・五教科は残る）
+  const e = exam({ outside: { source: 'x', n: 793, mean: { ...p.mean }, sd: { ...p.sd }, ref: p.id, shift: {} } });
   const w = withPastRules(e);
   assert.equal(w.outside.mean.ma, undefined);
   assert.equal(w.outside.sd.ma, undefined);
@@ -905,11 +905,69 @@ test('過去の実施データ：大問の合わない教科（数学）は資�
   assert.equal(figs.find((f) => f.key === 'ma')!.outside, false);
   assert.equal(figs.find((f) => f.key === 'ma')!.mean, 65);
   // 数学の大問を資料に合わせれば、数学も資料を使う
-  const fixed = exam({ subjects: DEFAULT_SUBJECTS.map((s) => (s.key === 'ma' ? { ...s, questions: [30, 14, 15, 16, 13, 12].map((max) => ({ max, topic: '' })) } : s)), outside: { source: 'x', n: 793, mean: { ...p.mean }, sd: { ...p.sd }, ref: p.id } });
+  const fixed = exam({ subjects: DEFAULT_SUBJECTS.map((s) => (s.key === 'ma' ? { ...s, questions: [30, 14, 15, 16, 13, 12].map((max) => ({ max, topic: '' })) } : s)), outside: { source: 'x', n: 793, mean: { ...p.mean }, sd: { ...p.sd }, ref: p.id, shift: {} } });
   assert.equal(withPastRules(fixed).outside.mean.ma, 36.3);
   // 結んでいない回はそのまま
   const plain = exam();
   assert.equal(withPastRules(plain), plain);
+});
+
+test('過去の実施データ：数学は資料の平均点・分布に＋9点したものを基準にする（初期値）。足す点は回ごとに変えられる', () => {
+  const p = PAST_EXAMS[0];
+  assert.deepEqual(p.defaultShift, { ma: 9 });
+  assert.deepEqual(pastShift(null, p), { ma: 9 });
+  assert.deepEqual(pastShift({ shift: { ma: 3 } }, p), { ma: 3 });
+  assert.equal(pastSubjectMode(DEFAULT_SUBJECTS, p, { ma: 5 }, 'ma'), 'shift');
+  assert.equal(pastSubjectMode(DEFAULT_SUBJECTS, p, {}, 'ma'), 'self');
+  assert.equal(pastSubjectMode(DEFAULT_SUBJECTS, p, { ma: 5 }, 'ja'), 'match');
+  assert.equal(pastUsesKey(DEFAULT_SUBJECTS, p, 'ma', { ma: 5 }), true);
+  // 分布を5点ずらす：人数の合計は同じ、平均は5点上がる、いちばん下の階級は 0〜5点の人のうち 5点の人だけ残る
+  const b = p.bins.ma;
+  const sb = shiftBins(b, 5, 5);
+  assert.ok(Math.abs(sb.reduce((a, n) => a + n, 0) - b.reduce((a, n) => a + n, 0)) < 1e-9);
+  const mid = (i: number) => (pastBinRange(5, i)[0] + pastBinRange(5, i)[1]) / 2;
+  const meanOf = (xs: number[]) => xs.reduce((a, c, i) => a + c * mid(i), 0) / xs.reduce((a, c) => a + c, 0);
+  assert.ok(Math.abs(meanOf(sb) - meanOf(b) - 5) < 0.3, `${meanOf(sb)} / ${meanOf(b)}`);
+  assert.ok(Math.abs(sb[0] - b[0] / 6) < 1e-9);
+  assert.ok(Math.abs(sb[2] - b[1]) < 1e-9); // 6〜10点 → 11〜15点
+  assert.deepEqual(shiftBins(b, 5, 0), b);
+  // 資料をずらす：数学の平均 36.3 → 41.3、標準偏差はそのまま、人数も同じ
+  const a = adjustPast(p, { ma: 5 });
+  assert.equal(a.mean.ma, 41.3);
+  assert.equal(a.sd.ma, 15.0);
+  assert.equal(pastN(a, 'ma'), pastN(p, 'ma'));
+  assert.equal(a.mean.ja, 55.4);
+  // 県内順位（推定）は、ずらした分布で数える（同じ得点なら順位の数字は大きくなる＝下がる）
+  assert.ok(pastRank(a, 'ma', 50)!.rank > pastRank(p, 'ma', 50)!.rank);
+  // 換算の平均点：数学は 45.3、標準偏差 15.0（初期値の＋9点。shift を入れていない＝前に結んだ回も同じ）
+  // 三教科・五教科にも数学の＋9点を足す（145.9 → 154.9、244.8 → 253.8。標準偏差はそのまま）
+  const e = exam({ outside: { source: 'x', n: 793, mean: { ...p.mean, ma: null }, sd: { ...p.sd, ma: null }, ref: p.id } });
+  const w = withPastRules(e);
+  assert.equal(w.outside.mean.ma, 45.3);
+  assert.equal(w.outside.mean.k3, 154.9);
+  assert.equal(w.outside.mean.k5, 253.8);
+  assert.equal(w.outside.sd.k5, 79.3);
+  assert.equal(w.outside.mean.ja, 55.4);
+  assert.equal(statShift({ ma: 9 }, 'k3'), 9);
+  assert.equal(statShift({ ma: 9, so: 2 }, 'k3'), 9);
+  assert.equal(statShift({ ma: 9, so: 2 }, 'k5'), 11);
+  assert.equal(statShift({ ma: 9 }, 'ja'), 0);
+  const a9 = adjustPast(p, { ma: 9 });
+  assert.equal(a9.mean.k5, 253.8);
+  assert.equal(pastN(a9, 'k5'), 793);
+  assert.ok(pastRank(a9, 'k5', 300)!.rank > pastRank(p, 'k5', 300)!.rank); // 同じ五教科の得点なら順位の数字は大きくなる
+  assert.equal(adjustPast(p, pastShift(null, p)).mean.ma, 45.3);
+  assert.equal(w.outside.sd.ma, 15.0);
+  const rows = [res({ s: { ma: [30, 15, 15, 16, 24] } }, w), res({ s: { ma: [10, 5, 5, 5, 5] } }, w)];
+  const st = computeStats(w, rows);
+  const f = reportFigures(st, st.rows.find((x) => x.r.id === rows[0].id)!).find((x) => x.key === 'ma')!;
+  assert.equal(f.mean, 45.3);
+  assert.equal(f.dev, 75); // (100−45.3)÷15×10＋50 は 75 を超えるので 75 で頭打ち
+  const f2 = reportFigures(st, st.rows.find((x) => x.r.id === rows[1].id)!).find((x) => x.key === 'ma')!;
+  assert.ok(Math.abs(f2.dev! - (50 + (10 * (30 - 45.3)) / 15)) < 1e-9); // 30点 → 39.8
+  // 足す点は保存できる（-100〜100、空欄は入れない）
+  const c = cleanExam({ name: 'x', subjects: DEFAULT_SUBJECTS, outside: { ref: p.id, shift: { ma: '5', en: '', so: 'abc', sc: 200 } } });
+  assert.ok(c.ok && JSON.stringify(c.value.outside.shift) === JSON.stringify({ ma: 5 }));
 });
 
 test('志望校の判定基準：回の判定基準に無い学校は、参考データ（その回までのいちばん新しい県一斉模試）から引く', () => {

@@ -15,7 +15,7 @@ import {
 } from '@/lib/moshi/model';
 import { SCHOOLS, schoolName, toKenCode } from '@/lib/moshi/schools';
 import { REFERENCES, refSchoolFor, type Reference, type RefSchool } from '@/lib/moshi/reference';
-import { PAST_EXAMS, matchPastQuestions, pastExamById, pastN, withPastRules } from '@/lib/moshi/pastData';
+import { PAST_EXAMS, matchPastQuestions, pastExamById, pastN, pastShift, pastSubjectMode, statShift, withPastRules } from '@/lib/moshi/pastData';
 import { PageHead, StateNote, examOptionLabel, reasonText, useMoshiData } from './MoshiShared';
 
 type Draft = ReturnType<typeof newExamDraft> & { id?: string };
@@ -156,8 +156,20 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
     if (!p || !draft) return;
     if (!window.confirm(`${p.label}（全県 ${pastN(p, 'k5')}人）の平均点・標準偏差で偏差値を換算し、県内のおよその順位・得点の分布・設問別の県平均を出します。いま入っている換算の値は置きかわります（判定基準はそのまま）。よろしいですか？`)) return;
     // 大問の合わない教科（問題が違う教科）は換算の値を入れず、この回の結果で出す
-    const linked = withPastRules({ subjects: draft.subjects, outside: { source: `${p.label}（全県）`, n: pastN(p, 'k5'), mean: { ...p.mean }, sd: { ...p.sd }, ref: p.id } });
+    const shift = { ...pastShift(draft.outside.ref === p.id ? draft.outside : null, p) };
+    const linked = withPastRules({ subjects: draft.subjects, outside: { source: `${p.label}（全県）`, n: pastN(p, 'k5'), mean: { ...p.mean }, sd: { ...p.sd }, ref: p.id, shift } });
     setDraft({ ...draft, outside: linked.outside });
+  }
+  /** 足す点を変える（結んである回だけ。換算の平均点もすぐ合わせる）。 */
+  function setShift(k: SubjectKey, raw: string) {
+    if (!draft) return;
+    const p = pastExamById(draft.outside.ref);
+    if (!p) return;
+    const shift = { ...pastShift(draft.outside, p) };
+    if (raw.trim() === '') delete shift[k];
+    else shift[k] = Number(raw);
+    const base = { ...draft.outside, shift, mean: { ...draft.outside.mean, [k]: p.mean[k] }, sd: { ...draft.outside.sd, [k]: p.sd[k] } };
+    setDraft({ ...draft, outside: withPastRules({ subjects: draft.subjects, outside: base }).outside });
   }
   function unlinkPast() {
     if (!draft) return;
@@ -387,17 +399,32 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
                   if (!p) return null;
                   return (
                     <table className="ms-qtable ms-past-table">
-                      <thead><tr><th>教科</th><th>この回の大問の配点</th><th>実施データの設問（配点・平均）</th><th>資料を使うか</th></tr></thead>
+                      <thead><tr><th>教科</th><th>この回の大問の配点</th><th>実施データの設問（配点・平均）</th><th>平均・分布に足す点</th><th>資料の使い方</th></tr></thead>
                       <tbody>
                         {SUBJECT_KEYS.map((k) => {
                           const mine = draft.subjects.find((s) => s.key === k)?.questions.map((q) => q.max) ?? [];
                           const ok = matchPastQuestions(mine, p.questions[k]) != null;
+                          const linkedHere = linkedPast?.id === p.id;
+                          const shift = pastShift(linkedHere ? draft.outside : null, p);
+                          const mode = pastSubjectMode(draft.subjects, p, shift, k);
                           return (
-                            <tr key={k} className={ok ? '' : 'ms-past-ng'}>
+                            <tr key={k} className={mode === 'match' ? '' : 'ms-past-ng'}>
                               <th>{SUBJECT_NAMES[k]}</th>
                               <td className="num">{mine.join('・') || '—'}</td>
                               <td>{p.questions[k].map((q) => `${q.no} ${q.label} ${q.max}点（${q.rate}%）`).join('／')}</td>
-                              <td>{ok ? '出します' : '大問が合わない＝問題が違うので、この教科は平均点・偏差値・分布・設問別の平均をこの回の結果だけで出します'}</td>
+                              <td>
+                                <input
+                                  type="number" step="0.5" min={-100} max={100} className="num ms-past-shift" value={shift[k] ?? ''} disabled={!linkedHere}
+                                  placeholder="0" aria-label={`${SUBJECT_NAMES[k]}の平均・分布に足す点`}
+                                  title={linkedHere ? '資料の平均点・度数分布にこの点を足して、偏差値・県内順位の基準にします（空欄は足さない）' : '結んでから入れられます'}
+                                  onChange={(e) => setShift(k, e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                {mode === 'match' && `大問が合う：平均点・分布・設問別の平均を使います${shift[k] ? `（平均点・分布は${shift[k]! > 0 ? '＋' : ''}${shift[k]}点）` : ''}`}
+                                {mode === 'shift' && `大問が違う：平均点・分布に${shift[k]! > 0 ? '＋' : ''}${shift[k]}点して基準にします（${(p.mean[k] + shift[k]!).toFixed(1)}点）。大問の正解率は塾内`}
+                                {mode === 'self' && '大問が違う：この回の結果だけで平均点・偏差値・分布・設問別の平均を出します（足す点を入れると、資料をずらして使います）'}
+                              </td>
                             </tr>
                           );
                         })}
@@ -405,10 +432,16 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
                     </table>
                   );
                 })()}
+                {linkedPast && (statShift(pastShift(draft.outside, linkedPast), 'k3') !== 0 || statShift(pastShift(draft.outside, linkedPast), 'k5') !== 0) && (
+                  <p className="ms-fine ms-past-tot">
+                    三教科・五教科の平均点・分布にも、ふくまれる教科の足す点の合計を足します（三教科 {statShift(pastShift(draft.outside, linkedPast), 'k3') > 0 ? '＋' : ''}{statShift(pastShift(draft.outside, linkedPast), 'k3')}点＝{(linkedPast.mean.k3 + statShift(pastShift(draft.outside, linkedPast), 'k3')).toFixed(1)}点、
+                    五教科 {statShift(pastShift(draft.outside, linkedPast), 'k5') > 0 ? '＋' : ''}{statShift(pastShift(draft.outside, linkedPast), 'k5')}点＝{(linkedPast.mean.k5 + statShift(pastShift(draft.outside, linkedPast), 'k5')).toFixed(1)}点。標準偏差はそのまま）。
+                  </p>
+                )}
                 <p className="ms-fine">
                   設問別の平均は{pastExamById(pastId)?.questionsSource ?? ''}です。
-                  大問が資料と合わない教科は問題が違うとみて、資料を使わず、この回を受けた智翔館の受験者だけで平均点・偏差値・得点の分布・設問別の平均を出します
-                  （県内順位（推定）も出しません）。三教科・五教科は資料の値を使います。
+                  大問が資料と合わない教科は問題が違うとみます。「平均・分布に足す点」を入れた教科は、資料の平均点・分布をその点だけずらして偏差値・県内順位（推定）の基準にし、
+                  大問の正解率は塾内の結果を使います。空欄の教科は資料を使わず、この回を受けた智翔館の受験者だけで出します（県内順位（推定）も出しません）。三教科・五教科は資料の値を使います。
                   「教科ごとの大問」を直したときは、もう一度［この実施データを使う］を押してください。
                 </p>
               </div>

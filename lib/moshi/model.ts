@@ -91,6 +91,8 @@ export type OutsideStats = {
   sd: Partial<Record<StatKey, number | null>>;
   /** 同じ問題を前に県全体で実施したときの集計（lib/moshi/pastData.ts の id）。度数分布・県内のおよその順位・設問別の県平均に使う */
   ref?: string;
+  /** 教科ごとの「資料の平均点・分布に足す点」（問題が資料と違う教科を、資料をずらして基準にする。空なら資料の初期値） */
+  shift?: Partial<Record<SubjectKey, number | null>>;
 };
 
 /**
@@ -148,7 +150,22 @@ export function emptyOutside(): OutsideStats {
 }
 
 export function cloneOutside(o: OutsideStats | null | undefined): OutsideStats {
-  return { source: o?.source ?? '', n: o?.n ?? null, mean: { ...(o?.mean ?? {}) }, sd: { ...(o?.sd ?? {}) }, ref: o?.ref ?? '' };
+  const out: OutsideStats = { source: o?.source ?? '', n: o?.n ?? null, mean: { ...(o?.mean ?? {}) }, sd: { ...(o?.sd ?? {}) }, ref: o?.ref ?? '' };
+  if (o?.shift) out.shift = { ...o.shift };
+  return out;
+}
+
+/** 足す点（教科ごと。-100〜100 の数。空欄は入れない）。何も無ければ undefined（資料の初期値を使う）。 */
+function cleanShift(v: unknown): Partial<Record<SubjectKey, number | null>> | undefined {
+  if (v == null || typeof v !== 'object') return undefined;
+  const out: Partial<Record<SubjectKey, number | null>> = {};
+  for (const k of SUBJECT_KEYS) {
+    const raw = (v as Record<string, unknown>)[k];
+    if (raw == null || raw === '') continue;
+    const n = Number(raw);
+    if (Number.isFinite(n) && n >= -100 && n <= 100) out[k] = Math.round(n * 10) / 10;
+  }
+  return out;
 }
 
 /** 過去の実施データの id（英小文字・数字・ハイフン）。それ以外は '' にする。 */
@@ -171,6 +188,7 @@ export function readExamExtras(cfg: Record<string, unknown> | null | undefined):
     mean: { ...((o.mean as OutsideStats['mean']) ?? {}) },
     sd: { ...((o.sd as OutsideStats['sd']) ?? {}) },
     ref: cleanRef(o.ref),
+    ...(o.shift != null ? { shift: cleanShift(o.shift) } : {}),
   };
   const judges: JudgeLine[] = (Array.isArray(cfg?.judges) ? (cfg!.judges as Record<string, unknown>[]) : [])
     .map((j) => ({
@@ -505,10 +523,12 @@ function optNumber(v: unknown, min: number, max: number, int = false): number | 
 }
 
 function cleanOutside(raw: unknown): OutsideStats | null {
-  const o = (raw ?? {}) as { source?: unknown; n?: unknown; mean?: Record<string, unknown>; sd?: Record<string, unknown>; ref?: unknown };
+  const o = (raw ?? {}) as { source?: unknown; n?: unknown; mean?: Record<string, unknown>; sd?: Record<string, unknown>; ref?: unknown; shift?: unknown };
   const n = optNumber(o.n, 0, 1_000_000, true);
   if (n === undefined) return null;
   const out: OutsideStats = { source: String(o.source ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), n, mean: {}, sd: {}, ref: cleanRef(o.ref) };
+  const shift = cleanShift(o.shift);
+  if (shift) out.shift = shift;
   for (const k of STAT_KEYS) {
     const m = optNumber(o.mean?.[k], 0, 1000);
     const d = optNumber(o.sd?.[k], 0, 1000);
