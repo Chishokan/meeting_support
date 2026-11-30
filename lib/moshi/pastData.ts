@@ -36,6 +36,11 @@ export type PastExam = {
   bins: Record<StatKey, number[]>;   // 度数分布の人数（低い点から）
   questions: Record<SubjectKey, PastQuestion[]>;
   questionsSource: string; // 設問別の平均の出どころ（画面の注に出す）
+  /**
+   * 教科ごとの「資料の平均点・分布に足す点」の初期値（回の設定 outside.shift が無いとき）。
+   * 問題が資料と違う教科で、資料をずらして偏差値・県内順位の基準にするときに使う。
+   */
+  defaultShift?: Partial<Record<SubjectKey, number>>;
 };
 
 // 度数分布表の人数は帳票と同じ「高い点から」の並びで書き、下で低い点からに並べかえる
@@ -103,6 +108,10 @@ export const PAST_EXAMS: PastExam[] = [
       ],
     },
     questionsSource: '2024年の本番レベル模試の成績表の平均',
+    // 2026年11月の本番レベル模試の数学は問題が資料と違う。塾内の結果を見て、資料の数学の平均点・分布に＋9点したもの
+    // （平均 36.3 → 45.3。標準偏差 15.0 はそのまま）を偏差値・県内順位（推定）の基準にする（2026-11-30。はじめ＋5点、さらに＋4点）。
+    // 大問ごとの正解率は塾内の結果をそのまま使う
+    defaultShift: { ma: 9 },
   },
 ];
 
@@ -112,7 +121,7 @@ export function pastExamById(id: string | null | undefined): PastExam | undefine
 
 /** その教科（五教科・三教科）の人数＝度数分布の合計。 */
 export function pastN(p: PastExam, key: StatKey): number {
-  return p.bins[key].reduce((a, n) => a + n, 0);
+  return Math.round(p.bins[key].reduce((a, n) => a + n, 0)); // ずらした分布は人数が小数になるので丸める
 }
 
 /** 満点（度数分布のいちばん上の階級の上端）。 */
@@ -175,10 +184,11 @@ export function matchPastQuestions(examMaxes: number[], past: PastQuestion[]): n
 }
 
 type SubjectsLike = { key: SubjectKey; questions: { max: number }[] }[];
+type Shift = Partial<Record<SubjectKey, number | null>>;
+type OutsideLike = { ref?: string; mean: Partial<Record<StatKey, number | null>>; sd: Partial<Record<StatKey, number | null>>; shift?: Shift };
 
 /**
- * 回の大問が資料と合う教科。合わない教科は「問題が違う」とみて、資料（平均点・標準偏差・度数分布・設問別の平均）を使わず、
- * この回の結果（智翔館の受験者）だけで出す。三教科・五教科は、いつも資料の値を使う。
+ * 回の大問が資料と合う教科。合わない教科は「問題が違う」とみる（足す点が無ければ資料を使わず、この回の結果だけで出す）。
  */
 export function pastSubjectsMatched(subjects: SubjectsLike, p: PastExam): Record<SubjectKey, boolean> {
   const out = {} as Record<SubjectKey, boolean>;
@@ -189,25 +199,109 @@ export function pastSubjectsMatched(subjects: SubjectsLike, p: PastExam): Record
   return out;
 }
 
-/** 資料を使う項目か（三教科・五教科はいつも使う。教科は大問が合うときだけ）。 */
-export function pastUsesKey(subjects: SubjectsLike, p: PastExam, key: StatKey): boolean {
-  if (key === 'k3' || key === 'k5') return true;
-  return pastSubjectsMatched(subjects, p)[key] ?? false;
+/**
+ * 教科ごとの「資料の平均点・分布に足す点」。回の設定（outside.shift）に入っていればそれ、無ければ資料の初期値（defaultShift）。
+ * 問題が違う教科でも、足す点を決めれば「資料の平均点・分布をその点だけずらしたもの」を偏差値・県内順位の基準にできる。
+ */
+export function pastShift(outside: { shift?: Shift } | null | undefined, p: PastExam): Shift {
+  return outside?.shift ?? p.defaultShift ?? {};
 }
 
 /**
- * 過去の実施データを結んだ回の、換算の平均点・標準偏差から、大問の合わない教科の値を外す
- * （外した教科は、成績表・面談の平均点・偏差値をこの回の結果で出す）。結んでいない回はそのまま返す。
+ * 教科の資料の使い方。
+ *   match：大問が資料と合う（資料の平均点・分布・設問別の平均を使う。足す点があればずらす）
+ *   shift：大問は違うが、足す点が決まっている（資料の平均点・分布をずらして使う。設問別の平均は塾内の正解率）
+ *   self ：大問が違い、足す点も無い（資料を使わず、この回の結果だけで出す）
+ */
+export function pastSubjectMode(subjects: SubjectsLike, p: PastExam, shift: Shift, k: SubjectKey): 'match' | 'shift' | 'self' {
+  if (pastSubjectsMatched(subjects, p)[k]) return 'match';
+  return shift[k] != null ? 'shift' : 'self';
+}
+
+/** 資料を使う項目か（三教科・五教科はいつも使う。教科は match・shift のとき）。 */
+export function pastUsesKey(subjects: SubjectsLike, p: PastExam, key: StatKey, shift: Shift = {}): boolean {
+  if (key === 'k3' || key === 'k5') return true;
+  return pastSubjectMode(subjects, p, shift, key) !== 'self';
+}
+
+/**
+ * 度数分布を点数だけずらす（階級の中は均等に散らばっているとみて、ずれた先の階級に分ける。満点を超える分はいちばん上、0点より下はいちばん下）。
+ * 人数は小数になることがある（グラフ・順位の推定にはそのまま使う）。
+ */
+export function shiftBins(bins: number[], step: number, shift: number): number[] {
+  if (!shift) return [...bins];
+  const out = bins.map(() => 0);
+  const last = bins.length - 1;
+  bins.forEach((c, i) => {
+    if (!c) return;
+    const [lo, hi] = pastBinRange(step, i);
+    const w = hi - lo + 1;
+    for (let v = lo; v <= hi; v++) {
+      const s = Math.min(step * bins.length, Math.max(0, v + shift));
+      out[Math.min(last, pastBinOf(step, s))] += c / w;
+    }
+  });
+  return out;
+}
+
+const K3_SUBJECTS: SubjectKey[] = ['ja', 'en', 'ma'];
+const K5_SUBJECTS: SubjectKey[] = ['ja', 'en', 'ma', 'so', 'sc'];
+
+/**
+ * 項目ごとの足す点。教科はその教科の足す点、三教科（国英数）・五教科は、ふくまれる教科の足す点の合計
+ * （数学に＋9点なら、三教科・五教科の平均点・分布も＋9点）。
+ */
+export function statShift(shift: Shift, key: StatKey): number {
+  const sum = (ks: SubjectKey[]) => ks.reduce((a, k) => a + (shift[k] ?? 0), 0);
+  if (key === 'k3') return sum(K3_SUBJECTS);
+  if (key === 'k5') return sum(K5_SUBJECTS);
+  return shift[key] ?? 0;
+}
+
+/** 足す点を入れた資料（教科・三教科・五教科の平均点と度数分布をずらす。標準偏差はそのまま）。足す点が無ければそのまま返す。 */
+export function adjustPast(p: PastExam, shift: Shift): PastExam {
+  const keys = (Object.keys(p.mean) as StatKey[]).filter((k) => statShift(shift, k));
+  if (!keys.length) return p;
+  const mean = { ...p.mean };
+  const bins = { ...p.bins };
+  for (const k of keys) {
+    const d = statShift(shift, k);
+    mean[k] = Math.round((p.mean[k] + d) * 10) / 10;
+    bins[k] = shiftBins(p.bins[k], p.step[k], d);
+  }
+  return { ...p, mean, bins };
+}
+
+/**
+ * 過去の実施データを結んだ回の、換算の平均点・標準偏差を教科ごとの使い方に合わせる。結んでいない回はそのまま返す。
+ *   shift の教科・足す点のある match の教科：資料の平均点＋足す点、資料の標準偏差
+ *   self の教科：外す（成績表・面談の平均点・偏差値をこの回の結果で出す）
+ *   三教科・五教科：ふくまれる教科の足す点の合計があれば、資料の平均点＋その合計・資料の標準偏差（無ければ保存してある値のまま）
+ *   足す点の無い match の教科：保存してある値のまま
  * 「模試の設定」で結ぶときと、読み込んだ回（前に結んで保存した回）の両方に使う。
  */
-export function withPastRules<E extends { subjects: SubjectsLike; outside?: { ref?: string; mean: Partial<Record<StatKey, number | null>>; sd: Partial<Record<StatKey, number | null>> } }>(exam: E): E {
+export function withPastRules<E extends { subjects: SubjectsLike; outside?: OutsideLike }>(exam: E): E {
   const p = pastExamById(exam.outside?.ref);
   if (!p || !exam.outside) return exam;
-  const ok = pastSubjectsMatched(exam.subjects, p);
-  const drop = (Object.keys(ok) as SubjectKey[]).filter((k) => !ok[k]);
-  if (!drop.some((k) => exam.outside!.mean[k] != null || exam.outside!.sd[k] != null)) return exam;
+  const shift = pastShift(exam.outside, p);
   const mean = { ...exam.outside.mean };
   const sd = { ...exam.outside.sd };
-  for (const k of drop) { delete mean[k]; delete sd[k]; }
-  return { ...exam, outside: { ...exam.outside, mean, sd } };
+  let changed = false;
+  for (const k of Object.keys(p.questions) as SubjectKey[]) {
+    const mode = pastSubjectMode(exam.subjects, p, shift, k);
+    if (mode === 'self') {
+      if (mean[k] != null || sd[k] != null) { delete mean[k]; delete sd[k]; changed = true; }
+    } else if (mode === 'shift' || shift[k]) {
+      const m = Math.round((p.mean[k] + (shift[k] ?? 0)) * 10) / 10;
+      if (mean[k] !== m || sd[k] !== p.sd[k]) { mean[k] = m; sd[k] = p.sd[k]; changed = true; }
+    }
+  }
+  // 三教科・五教科：ふくまれる教科に足す点があれば、資料の平均点＋その合計・資料の標準偏差
+  for (const k of ['k3', 'k5'] as const) {
+    const d = statShift(shift, k);
+    if (!d) continue;
+    const m = Math.round((p.mean[k] + d) * 10) / 10;
+    if (mean[k] !== m || sd[k] !== p.sd[k]) { mean[k] = m; sd[k] = p.sd[k]; changed = true; }
+  }
+  return changed ? { ...exam, outside: { ...exam.outside, mean, sd } } : exam;
 }

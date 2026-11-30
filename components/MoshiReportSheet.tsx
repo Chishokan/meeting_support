@@ -18,7 +18,7 @@ import {
 } from '@/lib/moshi/model';
 import { schoolName } from '@/lib/moshi/schools';
 import { pastN, pastRank } from '@/lib/moshi/pastData';
-import { pastDistBins, pastOf, pastQuestionCells, pastUses, pastWhen } from './MoshiPast';
+import { pastDistBins, pastModeOf, pastOf, pastQuestionCells, pastUses, pastWhen, shiftNote } from './MoshiPast';
 
 // 表題（元の帳票と同じ）。回の名前は右上の年月で示す。
 export const REPORT_TITLE = '公立高校・高専本番レベル模試';
@@ -86,6 +86,9 @@ export function ReportSheet({ stats, statsList, row, kenitsu = [] }: { stats: Ex
   const firstJudge = first ? judgeOf(stats, row, first.c) : null;
   const past = pastOf(exam);
   const pq = useMemo(() => pastQuestionCells(exam, past), [exam, past]);
+  // 資料をずらして使う教科（問題が違う教科）は、県平均の欄に塾内の正解率を出す
+  const own = (k: (typeof SUBJECT_KEYS)[number]) => !!past && !pq?.[k] && pastModeOf(exam, past, k) === 'shift';
+  const showRef = !!pq || SUBJECT_KEYS.some(own);
 
   return (
     <article className="rs-sheet">
@@ -189,8 +192,8 @@ export function ReportSheet({ stats, statsList, row, kenitsu = [] }: { stats: Ex
         <div className="rs-pill rs-pill-blue">教科のバランス</div>
         <Balance stats={stats} row={row} />
         <table className="rs-q">
-          <colgroup><col className="rs-q-c1" /><col /><col className="rs-q-c3" /><col className="rs-q-c3" /><col className="rs-q-c5" /><col className="rs-q-c6" />{pq && <col className="rs-q-c6" />}</colgroup>
-          <thead><tr><th colSpan={2} className="rs-q-title">設問別得点</th><th>配点</th><th>得点</th><th>得点率</th><th>{anyOutside ? '塾平均' : '平均'}</th>{pq && <th>県平均</th>}</tr></thead>
+          <colgroup><col className="rs-q-c1" /><col /><col className="rs-q-c3" /><col className="rs-q-c3" /><col className="rs-q-c5" /><col className="rs-q-c6" />{showRef && <col className="rs-q-c6" />}</colgroup>
+          <thead><tr><th colSpan={2} className="rs-q-title">設問別得点</th><th>配点</th><th>得点</th><th>得点率</th><th>{anyOutside ? '塾平均' : '平均'}</th>{showRef && <th>県平均</th>}</tr></thead>
           <tbody>
             {SUBJECT_KEYS.map((k) => subjectOf(exam, k).questions.map((q, i) => {
               const taken = row.sub[k] != null;
@@ -206,8 +209,9 @@ export function ReportSheet({ stats, statsList, row, kenitsu = [] }: { stats: Ex
                   <td>{taken ? score ?? 0 : ''}</td>
                   <td className={`rs-q-rate${rate != null && rate < mean ? ' low' : ''}`}>{rate == null ? '' : `${Math.round(rate * 100)}%`}</td>
                   <td>{stats.overall.sub[k] ? `${Math.round(mean * 100)}%` : ''}</td>
-                  {pq && (() => {
-                    const c = pq[k]?.[i];
+                  {showRef && (() => {
+                    if (own(k)) return <td>{stats.overall.sub[k] ? `${Math.round(mean * 100)}%※` : ''}</td>;
+                    const c = pq?.[k]?.[i];
                     if (c === 'skip') return null;
                     return <td rowSpan={c ? c.span : 1}>{c ? `${c.rate}%` : ''}</td>;
                   })()}
@@ -274,6 +278,7 @@ export function ReportSheet({ stats, statsList, row, kenitsu = [] }: { stats: Ex
           const self = SUBJECT_KEYS.filter((k) => !pastUses(exam, past, k));
           return self.length ? `${self.map((k) => SUBJECT_NAMES[k]).join('・')}は問題が資料と違うので、平均点・偏差値・母数はこの回の智翔館の受験者のもの。` : '';
         })()}
+        {past && shiftNote(exam, past)}{past && SUBJECT_KEYS.some(own) && '設問別の※は塾内の正解率。'}
       </footer>
     </article>
   );
