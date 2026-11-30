@@ -210,7 +210,7 @@ export function ReportSheet({ stats, statsList, row, kenitsu = [] }: { stats: Ex
                   <td className={`rs-q-rate${rate != null && rate < mean ? ' low' : ''}`}>{rate == null ? '' : `${Math.round(rate * 100)}%`}</td>
                   <td>{stats.overall.sub[k] ? `${Math.round(mean * 100)}%` : ''}</td>
                   {showRef && (() => {
-                    if (own(k)) return <td>{stats.overall.sub[k] ? `${Math.round(mean * 100)}%※` : ''}</td>;
+                    if (own(k)) return <td>{stats.overall.sub[k] ? `${Math.round(mean * 100)}%` : ''}</td>;
                     const c = pq?.[k]?.[i];
                     if (c === 'skip') return null;
                     return <td rowSpan={c ? c.span : 1}>{c ? `${c.rate}%` : ''}</td>;
@@ -278,7 +278,7 @@ export function ReportSheet({ stats, statsList, row, kenitsu = [] }: { stats: Ex
           const self = SUBJECT_KEYS.filter((k) => !pastUses(exam, past, k));
           return self.length ? `${self.map((k) => SUBJECT_NAMES[k]).join('・')}は問題が資料と違うので、平均点・偏差値・母数はこの回の智翔館の受験者のもの。` : '';
         })()}
-        {past && shiftNote(exam, past)}{past && SUBJECT_KEYS.some(own) && '設問別の※は塾内の正解率。'}
+        {past && shiftNote(exam, past)}
       </footer>
     </article>
   );
