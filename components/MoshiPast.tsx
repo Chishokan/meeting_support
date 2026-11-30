@@ -5,23 +5,36 @@
 //   ・県全体の得点の分布：帳票の度数分布表と同じきざみ（五教科25点・三教科15点・教科5点）で、本人の階級に色を付ける
 //   ・設問別の県平均：回の大問と実施データの設問が合う教科だけ（社会の「1・2」のように2つの大問で1行のときは2行ぶんにまたがる）
 // 回の設定の outside.ref で結ぶ（「模試の設定」の［この実施データを使う］）。
-// 大問が資料と合わない教科（問題が違う教科。2026年11月は数学）は資料を使わず、この回の結果（智翔館の受験者）だけで出す（pastUses）。
+// 大問が資料と合わない教科（問題が違う教科。2026年11月は数学）は、足す点が決まっていれば資料の平均点・分布をその点だけずらして使い
+// （設問別の平均は塾内の正解率）、無ければ資料を使わずこの回の結果（智翔館の受験者）だけで出す（pastUses・pastModeOf）。
 
 import {
-  SUBJECT_KEYS, subjectOf,
+  SUBJECT_KEYS, SUBJECT_NAMES, subjectOf,
   type Bin, type MoshiExam, type StatKey, type SubjectKey,
 } from '@/lib/moshi/model';
-import { matchPastQuestions, pastBinOf, pastBinRange, pastExamById, pastMax, pastN, pastRank, pastUsesKey, type PastExam } from '@/lib/moshi/pastData';
+import { adjustPast, matchPastQuestions, pastBinOf, pastBinRange, pastExamById, pastMax, pastN, pastRank, pastShift, pastSubjectMode, pastUsesKey, type PastExam } from '@/lib/moshi/pastData';
 import { ScoreDist } from './MoshiReportSheet';
 
-/** 回に結んである過去の実施データ。 */
+/** 回に結んである過去の実施データ（教科ごとの足す点を入れて、平均点・度数分布をずらしたもの）。 */
 export function pastOf(exam: MoshiExam): PastExam | undefined {
-  return pastExamById(exam.outside?.ref);
+  const p = pastExamById(exam.outside?.ref);
+  return p ? adjustPast(p, pastShift(exam.outside, p)) : undefined;
+}
+
+/** 教科の資料の使い方（match：大問が合う／shift：資料をずらして使う・設問別の平均は塾内／self：この回の結果だけ）。 */
+export function pastModeOf(exam: MoshiExam, p: PastExam, k: SubjectKey): 'match' | 'shift' | 'self' {
+  return pastSubjectMode(exam.subjects, p, pastShift(exam.outside, p), k);
+}
+
+/** 足す点（例「＋5点」）。無ければ ''。 */
+export function shiftText(exam: MoshiExam, p: PastExam, k: SubjectKey): string {
+  const v = pastShift(exam.outside, p)[k];
+  return v ? `${v > 0 ? '＋' : '−'}${Math.abs(v)}点` : '';
 }
 
 /** その項目に資料を使うか（三教科・五教科はいつも。教科は大問が資料と合うときだけ）。 */
 export function pastUses(exam: MoshiExam, p: PastExam | undefined, key: StatKey): boolean {
-  return !!p && pastUsesKey(exam.subjects, p, key);
+  return !!p && pastUsesKey(exam.subjects, p, key, pastShift(exam.outside, p));
 }
 
 /** 実施年月の短い書き方（例「2023年10月」）。 */
@@ -38,7 +51,7 @@ export function pastDistBins(p: PastExam, key: StatKey, score: number | null): B
   const out: Bin[] = [];
   for (let i = bins.length - 1; i >= 0; i--) {
     const [lo, hi] = pastBinRange(step, i);
-    out.push({ label: `${lo}～${hi}`, count: bins[i], mine: i === mine });
+    out.push({ label: `${lo}～${hi}`, count: Math.round(bins[i]), mine: i === mine });
   }
   return out;
 }
@@ -72,6 +85,13 @@ export function pastQuestionCells(exam: MoshiExam, p: PastExam | undefined): Rec
 
 const DIST_KEYS: StatKey[] = ['k5', 'k3', 'ja', 'en', 'ma', 'so', 'sc'];
 const DIST_NAME: Record<StatKey, string> = { k5: '五教科', k3: '三教科', ja: '国語', en: '英語', ma: '数学', so: '社会', sc: '理科' };
+
+/** 資料をずらして使う教科の注（例「数学は問題が資料と違うので、資料の平均点・分布に＋5点したものを基準にしています。」）。 */
+export function shiftNote(exam: MoshiExam, p: PastExam): string {
+  const ks = SUBJECT_KEYS.filter((k) => pastModeOf(exam, p, k) === 'shift');
+  if (!ks.length) return '';
+  return `${ks.map((k) => `${SUBJECT_NAMES[k]}（${shiftText(exam, p, k)}）`).join('・')}は問題が資料と違うので、資料の平均点・分布にその点を足したものを偏差値・県内順位の基準にしています（大問の正解率は塾内）。`;
+}
 
 /** この回の結果（智翔館の受験者）での分布。資料を使わない教科に出す。 */
 export type OwnDist = { bins: Bin[]; n: number; mean: number | null; rank: number | null };
@@ -116,7 +136,7 @@ export function PastDistView({ exam, past, scores, maxes, own }: {
             <figure key={k} className="kd-dist-one">
               <figcaption>
                 <b>{DIST_NAME[k]}</b>
-                <span>県平均 {past.mean[k].toFixed(1)}点</span>
+                <span>県平均 {past.mean[k].toFixed(1)}点{k !== 'k3' && k !== 'k5' && shiftText(exam, past, k as SubjectKey) && `（資料${shiftText(exam, past, k as SubjectKey)}）`}</span>
                 {ok && score != null && <span className="kd-dist-rank">{score}点：県内 {pastRankText(past, k, score, maxes[k] ?? pastMax(past, k))}</span>}
               </figcaption>
               {ok ? <ScoreDist bins={pastDistBins(past, k, score)} label={`${DIST_NAME[k]}の県全体の得点の分布`} /> : <p className="kd-note">この回の満点が違うので出しません。</p>}
@@ -127,6 +147,7 @@ export function PastDistView({ exam, past, scores, maxes, own }: {
       <p className="kd-note">
         県内順位（推定）は、度数分布から出した目安です（同じ階級の中の人数は、となりの階級に合わせてなだらかに分けて数えます。{pastWhen(past)}の受験者の中での位置）。
         {selfKeys.length > 0 && `${selfKeys.map((k) => DIST_NAME[k]).join('・')}は問題が資料と違うので、この回を受けた智翔館の受験者の分布と塾内順位です。`}
+        {shiftNote(exam, past)}
       </p>
     </>
   );

@@ -17,7 +17,7 @@ import {
 import { schoolName } from '@/lib/moshi/schools';
 import { FitSheet, ReportSheet, f1 } from './MoshiReportSheet';
 import { NowTable, ORDER, PastTable, RADAR_ORDER, RadarMulti, TabBar, TrendView } from './MoshiDetailParts';
-import { PastDistView, pastOf, pastQuestionCells, pastRankText, pastUses, type OwnDist } from './MoshiPast';
+import { PastDistView, pastModeOf, pastOf, pastQuestionCells, pastRankText, pastUses, shiftNote, type OwnDist } from './MoshiPast';
 
 type Tab = 'score' | 'judge' | 'past' | 'sheet';
 type Sub = 'now' | 'q' | 'dist' | 'radar' | 'trend';
@@ -70,6 +70,7 @@ export function HonbanDetail({ stats, statsList, row, kenitsu, prev, onPick }: {
                   const self = SUBJECT_KEYS.filter((k) => !pastUses(exam, past, k));
                   return self.length ? `${self.map((k) => SUBJECT_NAMES[k]).join('・')}は問題が資料と違うので、平均点・偏差値をこの回を受けた智翔館の受験者で出し、県内順位は出しません。` : '';
                 })()}
+                {past && shiftNote(exam, past)}
                 {prev && `前回は${prev.name}の${prev.kind === 'ken' ? '得点・偏差値（業者の値）' : '得点・偏差値'}。`}
               </p>
             </>
@@ -118,12 +119,15 @@ function QuestionTable({ stats, row }: { stats: ExamStats; row: RowStat }) {
   const r = row.r;
   const past = pastOf(exam);
   const pq = pastQuestionCells(exam, past);
+  // 資料をずらして使う教科（問題が違う教科）は、県平均の欄に塾内の正解率を出す
+  const own = (k: (typeof SUBJECT_KEYS)[number]) => !!past && !pq?.[k] && pastModeOf(exam, past, k) === 'shift';
+  const showRef = !!pq || SUBJECT_KEYS.some(own);
   return (
     <>
       <h3 className="kd-h">設問別得点</h3>
       <div className="kd-scroll">
         <table className="kd-table kd-q">
-          <thead><tr><th>教科</th><th>大問</th><th>分野</th><th>配点</th><th>得点</th><th>得点率</th><th>塾平均</th>{pq && <th>県平均</th>}<th className="kd-qbar-h">得点率のグラフ（線は塾平均）</th></tr></thead>
+          <thead><tr><th>教科</th><th>大問</th><th>分野</th><th>配点</th><th>得点</th><th>得点率</th><th>塾平均</th>{showRef && <th>県平均</th>}<th className="kd-qbar-h">得点率のグラフ（線は塾平均）</th></tr></thead>
           <tbody>
             {SUBJECT_KEYS.map((k) => {
               const qs = subjectOf(exam, k).questions;
@@ -142,8 +146,9 @@ function QuestionTable({ stats, row }: { stats: ExamStats; row: RowStat }) {
                     <td className="num"><b>{taken ? score ?? 0 : '—'}</b></td>
                     <td className={`num${low ? ' kd-low' : ''}`}>{rate == null ? '—' : `${Math.round(rate * 100)}%`}</td>
                     <td className="num">{mean == null ? '—' : `${Math.round(mean * 100)}%`}</td>
-                    {pq && (() => {
-                      const c = pq[k]?.[i];
+                    {showRef && (() => {
+                      if (own(k)) return <td className="num kd-ken-mean kd-own-mean" title="問題が資料と違うので、塾内の正解率">{mean == null ? '—' : `${Math.round(mean * 100)}%※`}</td>;
+                      const c = pq?.[k]?.[i];
                       if (c === 'skip') return null;
                       return <td className="num kd-ken-mean" rowSpan={c ? c.span : 1}>{c ? `${c.rate}%` : '—'}</td>;
                     })()}
@@ -162,7 +167,10 @@ function QuestionTable({ stats, row }: { stats: ExamStats; row: RowStat }) {
       </div>
       <p className="kd-note">
         得点率が塾平均より低い大問は赤。塾平均は、この回を受けた智翔館の受験者の得点率の平均です。
-        {pq && `県平均は${past!.questionsSource}（${past!.label}の県全体の得点率をもとにしたもの）。大問の配点が資料と合う教科だけ出します（合わない教科は塾平均＝この回の結果だけの平均を見てください）。`}
+        {pq && `県平均は${past!.questionsSource}（${past!.label}の県全体の得点率をもとにしたもの）。`}
+        {SUBJECT_KEYS.some(own)
+          ? `※は問題が資料と違う教科（${SUBJECT_KEYS.filter(own).map((k) => SUBJECT_NAMES[k]).join('・')}）で、県平均の欄に塾内の正解率を出しています。`
+          : pq && '大問の配点が資料と合わない教科は、県平均を出しません（塾平均を見てください）。'}
       </p>
     </>
   );
