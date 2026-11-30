@@ -8,7 +8,7 @@
 | 門配管理 | `migrations/0001_monpai.sql`（v0.6.0〜）・`0003_monpai_staff.sql`（門配スタッフの名簿。スタッフ専用画面 /monpai-staff のログインに使う） |
 | 適性検査 | `migrations/0002_aptitude.sql`（v0.13.0〜）。Supabase 専用（スプレッドシートには置かない） |
 | 問合せ管理 | 未移行（Apps Script） |
-| 会議DX | 未移行（Apps Script） |
+| 会議DX | 本体は未移行（Apps Script）。事前共有の確認・Zoom 連携は `0004`〜`0007`、総合画面の「新着のお知らせ」の動画は `0008_portal_videos.sql` |
 
 ## 設定の手順（既存のプロジェクトに同居させる）
 

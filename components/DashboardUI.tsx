@@ -18,7 +18,7 @@ import {
 import ShareItemDetail from '@/components/ShareItemDetail';
 import PreshareDetail from '@/components/PreshareDetail';
 import PreshareList from '@/components/PreshareList';
-import { localDay, upcomingPreshares, type PreshareRow } from '@/lib/deptMinutesPreshare';
+import { localDay, upcomingPreshares, whenLabel, type PreshareRow } from '@/lib/deptMinutesPreshare';
 import ProgressDetail from '@/components/ProgressDetail';
 import { extractDecisions, extractSection, summarizeSection } from '@/lib/deptMinutesParse';
 import type { ProgressEntry } from '@/lib/progressPrompt';
@@ -145,7 +145,8 @@ export default function DashboardUI({
 
         const j4 = minutesRes ? await minutesRes.json().catch(() => ({})) : {};
         if (!alive) return;
-        if (j4?.ok && Array.isArray(j4.items)) setMinutes(j4.items as MinutesRow[]);
+        const minutesRows: MinutesRow[] = j4?.ok && Array.isArray(j4.items) ? (j4.items as MinutesRow[]) : [];
+        if (minutesRows.length > 0) setMinutes(minutesRows);
 
         const j5 = yokoRes ? await yokoRes.json().catch(() => ({})) : {};
         if (!alive) return;
@@ -157,7 +158,11 @@ export default function DashboardUI({
 
         const j7 = preRes ? await preRes.json().catch(() => ({})) : {};
         if (!alive) return;
-        if (j7?.ok && Array.isArray(j7.items)) setPreshares(j7.items as PreshareRow[]);
+        const preshareRows: PreshareRow[] = j7?.ok && Array.isArray(j7.items) ? (j7.items as PreshareRow[]) : [];
+        if (preshareRows.length > 0) setPreshares(preshareRows);
+
+        // 総合メニューの「新着のお知らせ」から来たとき（?minutes=ID ／ ?preshare=ID）は、その詳細を開く。
+        openFromNews(minutesRows, preshareRows);
       } catch {
         if (alive) setNote('情報の取得に失敗しました。');
       } finally {
@@ -168,6 +173,27 @@ export default function DashboardUI({
       alive = false;
     };
   }, [isAdmin, campus]);
+
+  // 「新着のお知らせ」（lib/portalNews.ts の href）から開く詳細。開いたら URL から外す（読み込み直しで開き直さないように）。
+  // 事前共有の会議の議事録が保存済みなら、議事録のほうを開く。見つからなければ、ダッシュボードをそのまま見せる。
+  function openFromNews(minutesRows: MinutesRow[], preshareRows: PreshareRow[]) {
+    const q = new URLSearchParams(window.location.search);
+    const minutesId = q.get('minutes');
+    const preshareId = q.get('preshare');
+    if (!minutesId && !preshareId) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const pre = preshareId ? preshareRows.find((r) => r.id === preshareId) : undefined;
+    const mid = minutesId || pre?.minutesId;
+    const m = mid ? minutesRows.find((r) => r.id === mid) : undefined;
+    if (m) {
+      setOpenMinutes(m);
+    } else if (pre) {
+      const view = upcomingPreshares([pre], localDay())[0];
+      setOpenPreshare({ row: pre, when: view ? whenLabel(view) : '' });
+    } else {
+      setNote('お知らせの議事録・事前共有が見つかりませんでした（削除された可能性があります）。');
+    }
+  }
 
   const allCampuses = useMemo(() => STAFF.map((s) => s.campus), []);
   const members = useMemo(() => STAFF.find((s) => s.campus === campus)?.names ?? [], [campus]);
