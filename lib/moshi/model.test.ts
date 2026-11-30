@@ -10,7 +10,7 @@ import {
   type MoshiExam, type MoshiResult, type Scores,
 } from './model.ts';
 import { REFERENCES, TO_REF, refJudgeLines, refSchoolByCode, refSchoolFor, referenceForDate, referenceUpTo } from './reference.ts';
-import { PAST_EXAMS, adjustPast, matchPastQuestions, pastBinOf, pastBinRange, pastExamById, pastMax, pastN, pastRank, pastShift, pastSubjectMode, pastSubjectsMatched, pastUsesKey, shiftBins, withPastRules } from './pastData.ts';
+import { PAST_EXAMS, adjustPast, matchPastQuestions, pastBinOf, pastBinRange, pastExamById, pastMax, pastN, pastRank, pastShift, pastSubjectMode, pastSubjectsMatched, pastUsesKey, shiftBins, statShift, withPastRules } from './pastData.ts';
 
 function exam(p: Partial<MoshiExam> = {}): MoshiExam {
   return {
@@ -940,9 +940,22 @@ test('過去の実施データ：数学は資料の平均点・分布に＋9点�
   // 県内順位（推定）は、ずらした分布で数える（同じ得点なら順位の数字は大きくなる＝下がる）
   assert.ok(pastRank(a, 'ma', 50)!.rank > pastRank(p, 'ma', 50)!.rank);
   // 換算の平均点：数学は 45.3、標準偏差 15.0（初期値の＋9点。shift を入れていない＝前に結んだ回も同じ）
+  // 三教科・五教科にも数学の＋9点を足す（145.9 → 154.9、244.8 → 253.8。標準偏差はそのまま）
   const e = exam({ outside: { source: 'x', n: 793, mean: { ...p.mean, ma: null }, sd: { ...p.sd, ma: null }, ref: p.id } });
   const w = withPastRules(e);
   assert.equal(w.outside.mean.ma, 45.3);
+  assert.equal(w.outside.mean.k3, 154.9);
+  assert.equal(w.outside.mean.k5, 253.8);
+  assert.equal(w.outside.sd.k5, 79.3);
+  assert.equal(w.outside.mean.ja, 55.4);
+  assert.equal(statShift({ ma: 9 }, 'k3'), 9);
+  assert.equal(statShift({ ma: 9, so: 2 }, 'k3'), 9);
+  assert.equal(statShift({ ma: 9, so: 2 }, 'k5'), 11);
+  assert.equal(statShift({ ma: 9 }, 'ja'), 0);
+  const a9 = adjustPast(p, { ma: 9 });
+  assert.equal(a9.mean.k5, 253.8);
+  assert.equal(pastN(a9, 'k5'), 793);
+  assert.ok(pastRank(a9, 'k5', 300)!.rank > pastRank(p, 'k5', 300)!.rank); // 同じ五教科の得点なら順位の数字は大きくなる
   assert.equal(adjustPast(p, pastShift(null, p)).mean.ma, 45.3);
   assert.equal(w.outside.sd.ma, 15.0);
   const rows = [res({ s: { ma: [30, 15, 15, 16, 24] } }, w), res({ s: { ma: [10, 5, 5, 5, 5] } }, w)];

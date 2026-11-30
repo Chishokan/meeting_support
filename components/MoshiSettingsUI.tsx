@@ -15,7 +15,7 @@ import {
 } from '@/lib/moshi/model';
 import { SCHOOLS, schoolName, toKenCode } from '@/lib/moshi/schools';
 import { REFERENCES, refSchoolFor, type Reference, type RefSchool } from '@/lib/moshi/reference';
-import { PAST_EXAMS, matchPastQuestions, pastExamById, pastN, pastShift, pastSubjectMode, withPastRules } from '@/lib/moshi/pastData';
+import { PAST_EXAMS, matchPastQuestions, pastExamById, pastN, pastShift, pastSubjectMode, statShift, withPastRules } from '@/lib/moshi/pastData';
 import { PageHead, StateNote, examOptionLabel, reasonText, useMoshiData } from './MoshiShared';
 
 type Draft = ReturnType<typeof newExamDraft> & { id?: string };
@@ -432,6 +432,12 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
                     </table>
                   );
                 })()}
+                {linkedPast && (statShift(pastShift(draft.outside, linkedPast), 'k3') !== 0 || statShift(pastShift(draft.outside, linkedPast), 'k5') !== 0) && (
+                  <p className="ms-fine ms-past-tot">
+                    三教科・五教科の平均点・分布にも、ふくまれる教科の足す点の合計を足します（三教科 {statShift(pastShift(draft.outside, linkedPast), 'k3') > 0 ? '＋' : ''}{statShift(pastShift(draft.outside, linkedPast), 'k3')}点＝{(linkedPast.mean.k3 + statShift(pastShift(draft.outside, linkedPast), 'k3')).toFixed(1)}点、
+                    五教科 {statShift(pastShift(draft.outside, linkedPast), 'k5') > 0 ? '＋' : ''}{statShift(pastShift(draft.outside, linkedPast), 'k5')}点＝{(linkedPast.mean.k5 + statShift(pastShift(draft.outside, linkedPast), 'k5')).toFixed(1)}点。標準偏差はそのまま）。
+                  </p>
+                )}
                 <p className="ms-fine">
                   設問別の平均は{pastExamById(pastId)?.questionsSource ?? ''}です。
                   大問が資料と合わない教科は問題が違うとみます。「平均・分布に足す点」を入れた教科は、資料の平均点・分布をその点だけずらして偏差値・県内順位（推定）の基準にし、

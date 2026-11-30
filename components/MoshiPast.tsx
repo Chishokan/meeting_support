@@ -12,7 +12,7 @@ import {
   SUBJECT_KEYS, SUBJECT_NAMES, subjectOf,
   type Bin, type MoshiExam, type StatKey, type SubjectKey,
 } from '@/lib/moshi/model';
-import { adjustPast, matchPastQuestions, pastBinOf, pastBinRange, pastExamById, pastMax, pastN, pastRank, pastShift, pastSubjectMode, pastUsesKey, type PastExam } from '@/lib/moshi/pastData';
+import { adjustPast, matchPastQuestions, pastBinOf, pastBinRange, pastExamById, pastMax, pastN, pastRank, pastShift, pastSubjectMode, pastUsesKey, statShift, type PastExam } from '@/lib/moshi/pastData';
 import { ScoreDist } from './MoshiReportSheet';
 
 /** 回に結んである過去の実施データ（教科ごとの足す点を入れて、平均点・度数分布をずらしたもの）。 */
@@ -90,7 +90,9 @@ const DIST_NAME: Record<StatKey, string> = { k5: '五教科', k3: '三教科', j
 export function shiftNote(exam: MoshiExam, p: PastExam): string {
   const ks = SUBJECT_KEYS.filter((k) => pastModeOf(exam, p, k) === 'shift');
   if (!ks.length) return '';
-  return `${ks.map((k) => `${SUBJECT_NAMES[k]}（${shiftText(exam, p, k)}）`).join('・')}は問題が資料と違うので、資料の平均点・分布にその点を足したものを偏差値・県内順位の基準にしています（大問の正解率は塾内）。`;
+  const sh = pastShift(exam.outside, p);
+  const tot = (['k3', 'k5'] as const).filter((k) => statShift(sh, k)).map((k) => `${k === 'k3' ? '三教科' : '五教科'}${statShift(sh, k) > 0 ? '＋' : '−'}${Math.abs(statShift(sh, k))}点`);
+  return `${ks.map((k) => `${SUBJECT_NAMES[k]}（${shiftText(exam, p, k)}）`).join('・')}は問題が資料と違うので、資料の平均点・分布にその点を足したものを偏差値・県内順位の基準にしています（大問の正解率は塾内）。${tot.length ? `${tot.join('・')}も同じように足しています。` : ''}`;
 }
 
 /** この回の結果（智翔館の受験者）での分布。資料を使わない教科に出す。 */
@@ -136,7 +138,7 @@ export function PastDistView({ exam, past, scores, maxes, own }: {
             <figure key={k} className="kd-dist-one">
               <figcaption>
                 <b>{DIST_NAME[k]}</b>
-                <span>県平均 {past.mean[k].toFixed(1)}点{k !== 'k3' && k !== 'k5' && shiftText(exam, past, k as SubjectKey) && `（資料${shiftText(exam, past, k as SubjectKey)}）`}</span>
+                <span>県平均 {past.mean[k].toFixed(1)}点{(() => { const d = statShift(pastShift(exam.outside, past), k); return d ? `（資料${d > 0 ? '＋' : '−'}${Math.abs(d)}点）` : ''; })()}</span>
                 {ok && score != null && <span className="kd-dist-rank">{score}点：県内 {pastRankText(past, k, score, maxes[k] ?? pastMax(past, k))}</span>}
               </figcaption>
               {ok ? <ScoreDist bins={pastDistBins(past, k, score)} label={`${DIST_NAME[k]}の県全体の得点の分布`} /> : <p className="kd-note">この回の満点が違うので出しません。</p>}
