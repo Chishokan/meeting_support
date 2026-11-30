@@ -8,10 +8,12 @@
 //   - 入力シートの CSV：［入力シートを書き出す（CSV）］で出し、Excel で得点を入れて［入力シートを取り込む（CSV）］で戻せる
 //     （取り込む前に、追加・更新の人数と気をつけることを見せる。読み方は lib/moshi/model.ts の parseInputSheetCsv）
 // 計算・読み取りの決まりは lib/moshi/model.ts。
+// 中1・中2（junior）：/moshi/junior。中3とは別の回（学年が中1・中2、国英数）だけを出す。回が無ければ、いちばん新しい中3の回をもとに作れる
+//   （国英数の大問・配点と、過去の実施データ・偏差値の基準を写す。lib/moshi/model.ts の juniorExamDraft）。中3の成績入力（/moshi）には中1・中2の回を出さない。
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import {
-  SUBJECT_KEYS, SUBJECT_NAMES, byExamNo, campusInfo, campusOfExamNo, emptyScores, examMax, inputSheetRows,
+  JUNIOR_GRADES, SUBJECT_KEYS, SUBJECT_NAMES, byExamNo, campusInfo, campusOfExamNo, emptyScores, examKeys, examMax, inputSheetRows, juniorExamDraft,
   isPartial, nameKey, nextExamNo, normalizeChoice, normalizeExamNo, normalizeName, parseInputSheetCsv, parseScore, planPaste, subjectMax,
   subjectOf, subjectTotal, toCsv, toHalf,
   type Gender, type MoshiExam, type MoshiResult, type SubjectKey,
@@ -19,7 +21,7 @@ import {
 import { SCHOOLS, schoolName, toKenCode } from '@/lib/moshi/schools';
 import type { ResultField } from '@/lib/moshi/store';
 import {
-  ExamCampusBar, PageHead, StateNote, downloadCsv, newId, readCsvFile, reasonText, useExamCampus, useMoshiData,
+  EMPTY_EXAMS, ExamCampusBar, PageHead, StateNote, downloadCsv, newId, readCsvFile, reasonText, seniorExams, useExamCampus, useMoshiData,
 } from './MoshiShared';
 
 type View = 'scores' | 'roster';
@@ -38,11 +40,23 @@ function timeNow() {
   return new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
 }
 
-export default function MoshiEntryUI({ name }: { name: string }) {
-  const { state, reload, setResults } = useMoshiData();
-  const exams = state.status === 'ready' ? state.exams : [];
+const GRADE_KEY = 'moshi.juniorGrade';
+
+export default function MoshiEntryUI({ name, junior = false }: { name: string; junior?: boolean }) {
+  const { state, reload, setResults, setExams } = useMoshiData();
+  const allExams = state.status === 'ready' ? state.exams : EMPTY_EXAMS;
+  // 中1・中2の画面は学年を選んで、その学年の回だけ。中3の画面は中1・中2の回を出さない
+  const [grade, setGrade] = useState<string>(JUNIOR_GRADES[0]);
+  useEffect(() => {
+    if (!junior) return;
+    try { const g = localStorage.getItem(GRADE_KEY); if (g && (JUNIOR_GRADES as readonly string[]).includes(g)) setGrade(g); } catch {}
+  }, [junior]);
+  const pickGrade = (g: string) => { setGrade(g); try { localStorage.setItem(GRADE_KEY, g); } catch {} };
+  const exams = useMemo(() => (junior ? allExams.filter((e) => e.grade === grade) : seniorExams(allExams)), [allExams, junior, grade]);
   const results = state.status === 'ready' ? state.results : [];
   const { exam, examId, campus, pickExam, pickCampus } = useExamCampus(exams, { allowAll: false });
+  const keys = useMemo(() => (exam ? examKeys(exam) : [...SUBJECT_KEYS]), [exam]);
+  const pageTitle = junior ? '本番レベル模試（中1・中2）｜成績入力' : '本番レベル模試｜成績入力';
 
   const [view, setView] = useState<View>('scores');
   const [subj, setSubj] = useState<SubjectKey | 'all'>('all');
@@ -54,6 +68,8 @@ export default function MoshiEntryUI({ name }: { name: string }) {
   const [importing, setImporting] = useState<ImportSource | null>(null);
   const csvInput = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [baseId, setBaseId] = useState('');
 
   const resultsRef = useRef<MoshiResult[]>([]);
   const cellTextRef = useRef<Record<string, string>>({});
@@ -78,7 +94,7 @@ export default function MoshiEntryUI({ name }: { name: string }) {
     return out;
   }, [mine, order]);
 
-  const visibleKeys: SubjectKey[] = subj === 'all' ? [...SUBJECT_KEYS] : [subj];
+  const visibleKeys: SubjectKey[] = subj === 'all' || !keys.includes(subj) ? keys : [subj];
   // 得点の表には、この回を受験しない生徒（名簿の「受験しない」）を出さない
   const takers = useMemo(() => rows.filter((r) => !r.absent), [rows]);
   const absentCount = rows.length - takers.length;
@@ -354,16 +370,72 @@ export default function MoshiEntryUI({ name }: { name: string }) {
 
   // ---- 表示 ----------------------------------------------------------------
 
+  // 中1・中2：その学年の回を、中3の回をもとに作る（はじめは成績の入っている、いちばん新しい中3の回。選び直せる）
+  const seniors = junior ? seniorExams(allExams) : EMPTY_EXAMS;
+  const defaultBase = seniors.find((e) => results.some((r) => r.examId === e.id)) ?? seniors[0] ?? null;
+  const baseExam = seniors.find((e) => e.id === baseId) ?? defaultBase;
+  const hasForBase = !!baseExam && exams.some((e) => e.date === baseExam.date);
+  async function createJunior() {
+    if (!baseExam || creating) return;
+    const draft = juniorExamDraft(baseExam, grade);
+    if (!window.confirm(`中3の回「${baseExam.name}」をもとに、${grade}の回「${draft.name}」を作ります。\n国語・英語・数学の大問・配点と、偏差値の基準（過去の実施データ）を写します。よろしいですか？`)) return;
+    setCreating(true);
+    try {
+      const res = await fetch('/api/moshi/exams', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) });
+      const j = await res.json().catch(() => null);
+      if (!j?.ok) { setNotice(`回を作れませんでした。${reasonText(j?.reason, j?.detail)}`); return; }
+      setExams((es) => [...es.filter((e) => e.id !== j.exam.id), j.exam as MoshiExam]);
+      pickExam(j.exam.id);
+      setNotice(`${grade}の回「${j.exam.name}」を作りました。生徒を足すか、入力シート（CSV）を取り込んでください。`);
+    } finally {
+      setCreating(false);
+    }
+  }
+  const juniorBar = junior ? (
+    <div className="ms-toolbar ms-noprint ms-junior-bar">
+      <div className="ms-seg" role="tablist" aria-label="学年">
+        {JUNIOR_GRADES.map((g) => (
+          <button key={g} type="button" role="tab" aria-selected={grade === g} className={grade === g ? 'on' : ''} onClick={() => pickGrade(g)}>{g}</button>
+        ))}
+      </div>
+      <span className="ms-fine">国語・英語・数学の3教科。中3の成績入力とは別の回に入ります。</span>
+      <span className="ms-spacer" />
+      {baseExam && !hasForBase && (
+        <>
+          {seniors.length > 1 && (
+            <label className="ms-check">もとにする中3の回
+              <select value={baseExam.id} onChange={(e) => setBaseId(e.target.value)}>
+                {seniors.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="button" className="ms-btn ms-btn-sub" disabled={creating} onClick={createJunior}>＋ {grade}の回を作る</button>
+        </>
+      )}
+    </div>
+  ) : null;
+
   if (state.status !== 'ready' || !exams.length || !exam) {
     return (
       <div className="ms">
-        <PageHead title="本番レベル模試｜成績入力" desc="大問ごとの得点を入れます。入れると自動で保存します。" name={name} />
-        <div className="ms-body"><StateNote state={state} onRetry={reload} /></div>
+        <PageHead title={pageTitle} desc="大問ごとの得点を入れます。入れると自動で保存します。" name={name} />
+        <div className="ms-body">
+          {juniorBar}
+          {notice && <p className="ms-notice ms-noprint" onClick={() => setNotice('')}>{notice}<small>（押すと消えます）</small></p>}
+          {junior && state.status === 'ready' && !exams.length
+            ? (
+              <div className="ms-note">
+                <p>{grade}の本番レベル模試の回がまだありません。</p>
+                <p>{baseExam ? `上の［＋ ${grade}の回を作る］で、中3の回「${baseExam.name}」をもとに作れます（国語・英語・数学の大問・配点と偏差値の基準を写します）。` : '先に中3の回を「模試の設定」で作ってください。'}</p>
+              </div>
+            )
+            : <StateNote state={state} onRetry={reload} />}
+        </div>
       </div>
     );
   }
 
-  const progress = SUBJECT_KEYS.map((k) => ({
+  const progress = keys.map((k) => ({
     k,
     done: takers.filter((r) => subjectTotal(r, k) != null && !isPartial(exam, r, k)).length,
     partial: takers.filter((r) => isPartial(exam, r, k)).length,
@@ -372,8 +444,9 @@ export default function MoshiEntryUI({ name }: { name: string }) {
 
   return (
     <div className="ms">
-      <PageHead title="本番レベル模試｜成績入力" desc="大問ごとの得点を入れます。Enter で下へ、Tab で右へ進みます。入れると自動で保存します。" name={name} />
+      <PageHead title={pageTitle} desc="大問ごとの得点を入れます。Enter で下へ、Tab で右へ進みます。入れると自動で保存します。" name={name} />
       <div className="ms-body">
+        {juniorBar}
         <ExamCampusBar exams={exams} examId={examId} campus={campus} onExam={pickExam} onCampus={pickCampus} allowAll={false}>
           <SaveBadge save={save} pending={pending} onRetry={flush} />
         </ExamCampusBar>
@@ -385,8 +458,8 @@ export default function MoshiEntryUI({ name }: { name: string }) {
           </div>
           {view === 'scores' && (
             <div className="ms-seg" aria-label="教科">
-              <button type="button" className={subj === 'all' ? 'on' : ''} onClick={() => setSubj('all')}>5教科</button>
-              {SUBJECT_KEYS.map((k) => (
+              <button type="button" className={subj === 'all' ? 'on' : ''} onClick={() => setSubj('all')}>{keys.length === 5 ? '5教科' : `${keys.length}教科`}</button>
+              {keys.map((k) => (
                 <button key={k} type="button" className={subj === k ? 'on' : ''} onClick={() => setSubj(k)}>{SUBJECT_NAMES[k]}</button>
               ))}
             </div>

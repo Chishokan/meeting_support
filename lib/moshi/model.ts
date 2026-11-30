@@ -73,10 +73,19 @@ export type ExamSubject = { key: SubjectKey; questions: Question[] };
 export type ScheduleRow = { label: string; time: string };
 
 // 成績表の列（5教科・三教科（国英数）・五教科）
+// 中1・中2の本番レベル模試は国語・英語・数学の3教科。中3とは別の回（学年が中1・中2）にして、成績が混ざらないようにする。
+// 回の社会・理科の大問は空（examKeys に入らない）。大問・配点・過去の実施データ（偏差値の基準）は中3の回から写す（juniorExamDraft）。
+export const JUNIOR_GRADES = ['中1', '中2'] as const;
+export function isJuniorGrade(grade: string | null | undefined): boolean {
+  return (JUNIOR_GRADES as readonly string[]).includes(String(grade ?? ''));
+}
+
 export const STAT_KEYS = ['ja', 'en', 'ma', 'so', 'sc', 'k3', 'k5'] as const;
 export type StatKey = (typeof STAT_KEYS)[number];
 export const STAT_NAMES: Record<StatKey, string> = { ...SUBJECT_NAMES, k3: '三教科', k5: '五教科' };
 export const K3_KEYS: SubjectKey[] = ['ja', 'en', 'ma'];
+/** 中1・中2の回の教科（国語・英語・数学）。 */
+export const JUNIOR_KEYS: SubjectKey[] = ['ja', 'en', 'ma'];
 
 /**
  * 偏差値の換算に使う平均点・標準偏差（任意）。本番レベル模試は智翔館の塾生だけが受けるので、
@@ -258,6 +267,32 @@ function cloneSubjects(s: ExamSubject[]): ExamSubject[] {
 
 export function subjectOf(exam: MoshiExam, key: SubjectKey): ExamSubject {
   return exam.subjects.find((s) => s.key === key) ?? { key, questions: [] };
+}
+
+/** その回の教科（大問のある教科）。中3は5教科、中1・中2は国英数。 */
+export function examKeys(exam: Pick<MoshiExam, 'subjects'>): SubjectKey[] {
+  return SUBJECT_KEYS.filter((k) => (exam.subjects.find((s) => s.key === k)?.questions.length ?? 0) > 0);
+}
+
+/**
+ * 中3の回をもとに、中1・中2の回の下書きを作る（国英数の大問・配点・分野、過去の実施データ・偏差値の基準（足す点も）、
+ * 実施日・会場・持ち物・注意事項を写す。時間割は国英数の行と、教科でない行（受付など）だけ。判定基準は写さない）。
+ */
+export function juniorExamDraft(base: MoshiExam, grade: string) {
+  const keep = (label: string) => !/社会|理科/.test(label);
+  return {
+    name: `${base.name.replace(/[（(]?中[123][）)]?$/, '').trim()}（${grade}）`.slice(0, 60),
+    grade,
+    date: base.date,
+    subjects: SUBJECT_KEYS.map((k) => ({ key: k, questions: JUNIOR_KEYS.includes(k) ? subjectOf(base, k).questions.map((q) => ({ ...q })) : [] })),
+    schedule: base.schedule.filter((r) => keep(r.label)).map((r) => ({ ...r })),
+    belongings: base.belongings,
+    notes: base.notes,
+    venues: { ...base.venues },
+    outside: cloneOutside(base.outside),
+    judges: [] as JudgeLine[],
+    judgeOptions: { ...base.judgeOptions },
+  };
 }
 
 export function subjectMax(exam: MoshiExam, key: SubjectKey): number {
@@ -453,10 +488,12 @@ export function cleanExam(raw: unknown): CleanExam {
   if (!name) return { ok: false, reason: 'no_name' };
   const date = String(r.date ?? '').trim();
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, reason: 'bad_date' };
-  const grade = String(r.grade ?? '').trim().slice(0, 10) || '中3';
+  const grade = toHalf(String(r.grade ?? '')).replace(/\s/g, '').replace(/^中学?([123])年?$/, '中$1').slice(0, 10) || '中3';
   const subjectsRaw = Array.isArray(r.subjects) ? (r.subjects as Record<string, unknown>[]) : [];
   const subjects: ExamSubject[] = [];
   for (const k of SUBJECT_KEYS) {
+    // 中1・中2の回は国語・英語・数学だけ（社会・理科の大問は空にする）
+    if (isJuniorGrade(grade) && !JUNIOR_KEYS.includes(k)) { subjects.push({ key: k, questions: [] }); continue; }
     const s = subjectsRaw.find((x) => x?.key === k);
     const qsRaw = Array.isArray(s?.questions) ? (s!.questions as Record<string, unknown>[]) : [];
     if (qsRaw.length < 1 || qsRaw.length > MAX_QUESTIONS) return { ok: false, reason: 'bad_questions', detail: SUBJECT_NAMES[k] };
@@ -659,11 +696,12 @@ function groupStats(exam: MoshiExam, rows: { r: MoshiResult; sub: Record<Subject
 export function computeStats(exam: MoshiExam, results: MoshiResult[]): ExamStats {
   // 受験しない生徒は集計にも一覧（順位表・成績表・面談）にも入れない
   const mine = results.filter((r) => r.examId === exam.id && !r.absent);
+  const keys = examKeys(exam); // 中1・中2の回は国英数だけ（合計は3教科）
   const base = mine.map((r) => {
     const sub = {} as Record<SubjectKey, number | null>;
-    for (const k of SUBJECT_KEYS) sub[k] = subjectTotal(r, k);
-    const complete = SUBJECT_KEYS.every((k) => sub[k] != null);
-    const total = complete ? SUBJECT_KEYS.reduce((a, k) => a + (sub[k] as number), 0) : null;
+    for (const k of SUBJECT_KEYS) sub[k] = keys.includes(k) ? subjectTotal(r, k) : null;
+    const complete = keys.every((k) => sub[k] != null);
+    const total = complete ? keys.reduce((a, k) => a + (sub[k] as number), 0) : null;
     const total3 = K3_KEYS.every((k) => sub[k] != null) ? K3_KEYS.reduce((a, k) => a + (sub[k] as number), 0) : null;
     return { r, sub, total, total3, complete };
   });
@@ -700,7 +738,7 @@ export function computeStats(exam: MoshiExam, results: MoshiResult[]): ExamStats
 
   return {
     exam, rows, overall, byCampus,
-    entered: base.filter((x) => SUBJECT_KEYS.some((k) => x.sub[k] != null)).length,
+    entered: base.filter((x) => keys.some((k) => x.sub[k] != null)).length,
     complete: totals.length,
   };
 }
@@ -893,7 +931,8 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
  */
 export function inputSheetRows(exam: MoshiExam, results: MoshiResult[], schoolName: (v: string) => string): (string | number)[][] {
   const head: string[] = ['校舎', '受験番号', '氏名', '性別', '第一', '第二', '第三', '第四', '第一志望校名', '第二志望校名', '第三志望校名', '第四志望校名'];
-  for (const k of SUBJECT_KEYS) {
+  const keys = examKeys(exam); // 中1・中2の回は国英数だけ
+  for (const k of keys) {
     subjectOf(exam, k).questions.forEach((_, i) => head.push(`${SUBJECT_NAMES[k]}${i + 1}`));
     head.push(`${SUBJECT_NAMES[k]}計`);
   }
@@ -905,7 +944,7 @@ export function inputSheetRows(exam: MoshiExam, results: MoshiResult[], schoolNa
       ...r.choices.map((c) => schoolName(c)),
     ];
     let all = 0;
-    for (const k of SUBJECT_KEYS) {
+    for (const k of keys) {
       const qs = r.scores[k] ?? [];
       subjectOf(exam, k).questions.forEach((_, i) => row.push(qs[i] ?? ''));
       const t = subjectTotal(r, k);
