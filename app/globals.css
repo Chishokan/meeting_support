@@ -2286,10 +2286,15 @@ a.portal-card:hover { border-color: var(--navy); box-shadow: 0 2px 10px rgba(31,
 .mb-toc-cats, .mb-toc-items { list-style: none; margin: 0; padding: 0; }
 .mb-toc-cats { display: grid; gap: 4px; }
 .mb-toc-cat-link {
+  width: 100%; border: none; background: none; font-family: inherit; cursor: pointer; text-align: left;
   display: flex; justify-content: space-between; align-items: center; gap: 8px; text-decoration: none;
   font-size: 13.5px; font-weight: 800; color: var(--navy); border-radius: 8px; padding: 7px 8px;
 }
 .mb-toc-cat-link:hover { background: #f2f5f9; }
+.mb-toc-label { flex: 1; min-width: 0; }
+.mb-toc-chev { flex: none; font-size: 11px; color: #8a94a0; transition: transform .15s; }
+.mb-toc-cat.open .mb-toc-chev { transform: rotate(90deg); color: var(--navy); }
+.mb-toc-items[hidden] { display: none; }
 .mb-toc-cat.active > .mb-toc-cat-link { background: #eaf1f8; }
 .mb-toc-n { font-size: 11px; font-weight: 700; color: #8a94a0; background: #f2f5f9; border-radius: 999px; padding: 1px 7px; }
 .mb-toc-cat.active .mb-toc-n { background: #fff; }
@@ -2319,9 +2324,6 @@ a.portal-card:hover { border-color: var(--navy); box-shadow: 0 2px 10px rgba(31,
   .mb { padding: 12px 14px 40px; }
   .mb-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .mb-toc { position: static; max-height: none; overflow: visible; padding: 10px 12px; }
-  .mb-toc-items { display: none; }
-  .mb-toc-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-  .mb-toc-cat-link { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; white-space: nowrap; }
   .mb-section, .manual-item, .mb { scroll-margin-top: 100px; }
   .mb-to-top { display: inline; margin-left: auto; font-size: 12px; font-weight: 700; color: var(--navy); text-decoration: none; }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 // ヘルプデスク「マニュアル」タブの中身。資料は lib/manuals.ts、検索は lib/manualSearch.ts。
-// 分類ごとにまとめ、左（スマホでは上）の目次から飛べるようにし、上の検索欄と種類（PDF・動画）で絞り込める。
+// 分類ごとにまとめ、左（スマホでは上）の目次から飛べるようにし（目次の分類名を押すと中の資料が開くアコーディオン）、上の検索欄と種類（PDF・動画）で絞り込める。
 // 動画はページが長くならないよう、［この画面で再生］を押したときだけ開く。
 
 import { useEffect, useMemo, useState } from 'react';
@@ -25,6 +25,8 @@ export default function ManualBrowser() {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
   const [activeCat, setActiveCat] = useState<ManualCategoryId | null>(null);
+  // 目次で開いている分類（アコーディオン。開けるのは1つだけ。最初は全部閉じる）
+  const [openCat, setOpenCat] = useState<ManualCategoryId | null>(null);
 
   const words = useMemo(() => splitQuery(query), [query]);
   const filtering = words.length > 0 || kind !== 'all';
@@ -62,6 +64,11 @@ export default function ManualBrowser() {
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [groups]);
+
+  // 検索・絞り込みの最中は、見つかった分類をすべて開いておく
+  function isOpen(id: ManualCategoryId): boolean {
+    return filtering || openCat === id;
+  }
 
   function clearFilters() {
     setQuery('');
@@ -109,12 +116,19 @@ export default function ManualBrowser() {
           <p className="mb-toc-head">目次</p>
           <ol className="mb-toc-cats">
             {groups.map((g) => (
-              <li key={g.id} className={`mb-toc-cat ${activeCat === g.id ? 'active' : ''}`}>
-                <a href={`#cat-${g.id}`} className="mb-toc-cat-link">
-                  <span>{g.label}</span>
+              <li key={g.id} className={`mb-toc-cat ${activeCat === g.id ? 'active' : ''} ${isOpen(g.id) ? 'open' : ''}`}>
+                <button
+                  type="button"
+                  className="mb-toc-cat-link"
+                  aria-expanded={isOpen(g.id)}
+                  aria-controls={`toc-${g.id}`}
+                  onClick={() => setOpenCat(openCat === g.id ? null : g.id)}
+                >
+                  <span className="mb-toc-chev" aria-hidden="true">▸</span>
+                  <span className="mb-toc-label">{g.label}</span>
                   <span className="mb-toc-n">{g.items.length}</span>
-                </a>
-                <ul className="mb-toc-items">
+                </button>
+                <ul id={`toc-${g.id}`} className="mb-toc-items" hidden={!isOpen(g.id)}>
                   {g.items.map((m) => (
                     <li key={m.id}>
                       <a href={`#m-${m.id}`} className="mb-toc-item">
