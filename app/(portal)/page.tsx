@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getSession } from '@/lib/core/auth';
 import { PORTAL_APPS } from '@/lib/portalApps';
-import { roleCanUseApp } from '@/lib/roleAccess';
+import { isEmployeeRole, roleCanUseApp } from '@/lib/roleAccess';
 import PortalNews from '@/components/PortalNews';
 
 export default function PortalPage() {
@@ -11,8 +11,8 @@ export default function PortalPage() {
   const campus = s?.campus ?? '';
   const name = s?.name ?? '';
   const apps = PORTAL_APPS.filter((a) => roleCanUseApp(s?.role, a.id));
-  // 新着のお知らせ（議事録・事前共有・数値報告の期限）は会議DXの中身なので、会議DXを開ける人にだけ出す。
-  const showNews = roleCanUseApp(s?.role, 'meeting');
+  // 新着のお知らせ（議事録・事前共有・数値報告と門配の未入力・動画）は社員だけに出す。スタッフ（講師・アルバイト）には出さない。
+  const showNews = isEmployeeRole(s?.role);
 
   return (
     <div className="portal">

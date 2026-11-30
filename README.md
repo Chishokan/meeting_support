@@ -27,14 +27,21 @@
     足さないアプリ（新しく作ったアプリも）はスタッフに開かない
   - 従来のログイン（部門とお名前を選ぶ）にはロールが無く、社員として全アプリに入れる。スタッフの制限を確かにするには、並行運用が終わったら LEGACY_LOGIN=off にする
 - 総合画面（メニュー）の「新着のお知らせ」: lib/portalNews.ts（決まり）・app/api/news/route.ts（集める）・components/PortalNews.tsx（枠）
-  - 出すもの：部門会議の議事録の保存・更新、部門会議の事前共有が上がった・更新（どちらも全部門・直近 NEWS_DAYS＝14日・1件1行）、
-    月次の数値報告の入力期限（自部門だけ）。期限のお知らせをいちばん上に、あとは新しい順に最大 NEWS_MAX＝30件
-  - 数値報告の期限は**対象月の月末**。月末の NUMBERS_NOTICE_DAYS＝3日前から、自部門に未入力の校舎（CAMPUSES_BY_DEPT）があるときだけ出し、未入力の校舎名を添える。
-    期限を過ぎても未入力なら NUMBERS_OVERDUE_DAYS＝7日後まで「過ぎています」と出す（0 にすると期限の日で消える）。
-    スタッフ（講師・アルバイト）と、CAMPUSES_BY_DEPT に無い部門（LEC・英検）には出さない
+  - **社員だけ**に出す。スタッフ（講師・アルバイト）には枠を出さず、/api/news も開かない（lib/roleAccess.ts の isEmployeeRole。APP_PATHS に入れていない）
+  - 出すもの（期限・未入力のお知らせをいちばん上に、あとは新しい順に最大 NEWS_MAX＝30件）
+    - 議事録の保存・更新、部門会議の事前共有が上がった・更新（どちらも全部門・直近 NEWS_DAYS＝14日・1件1行）
+    - 月次の数値報告の入力期限（自部門だけ）。期限は**対象月の月末**。月末の NUMBERS_NOTICE_DAYS＝3日前から、自部門に未入力の校舎（CAMPUSES_BY_DEPT）が
+      あるときだけ出し、未入力の校舎名を添える。期限を過ぎても未入力なら NUMBERS_OVERDUE_DAYS＝7日後まで「過ぎています」と出す（0 にすると期限の日で消える）。
+      CAMPUSES_BY_DEPT に無い部門（LEC・英検）には出さない
+    - 門配：実績（門配結果）が未入力の回がある（前の月と当月。中止を除き、日付が今日より前で実施部数が空＝lib/monpai/model.ts の数え方。地区ごとの件数を添える）、
+      当月の門配計画が入っていない地区がある（学校マスタに学校のある地区のうち、当月に予定・実施の回が1つも無い地区）。
+      いまは全部門に出す。担当の部門だけにするときは MONPAI_NEWS_DEPTS に部門名を並べる
+    - 動画：全体会議のダイジェストなど（智翔館の公式 YouTube）。管理部門とロールが管理者の人に、枠の［＋ 動画を載せる］を出す（canPostVideo）。
+      タイトルと YouTube の動画のURL（youtu.be・watch?v=・/live/・/shorts/。限定公開も可）を入れると、VIDEO_NEWS_DAYS＝31日出る。［取り下げる］で外す。
+      置き場は Supabase の portal_videos（supabase/migrations/0008_portal_videos.sql。lib/portalVideoStore.ts）。表が無いあいだは動画の行が出ないだけ
   - 枠に見せる行数は app/globals.css の --news-rows（いまは約3.5行。続きは枠の中をスクロール）
-  - 押すと /dashboard?minutes=ID ／ ?preshare=ID を開き、ダッシュボードがその詳細を開く（議事録を保存済みの事前共有は議事録を開く）
-  - 会議DXを開けない人（ロール）には枠を出さない。スタッフも見られるよう /api/news を lib/roleAccess.ts の会議DXに足してある
+  - 押すと：議事録・事前共有は /dashboard?minutes=ID ／ ?preshare=ID を開き、ダッシュボードがその詳細を開く（議事録を保存済みの事前共有は議事録を開く）。
+    数値報告は /numbers、門配の実績は /monpai/report、門配の計画は /monpai、動画は YouTube を新しいタブで開く
 - 左メニュー（会議DX・成績管理）: components/Sidebar.tsx（app="meeting" が会議DX、app="seiseki" が成績管理）
   - 会議DX：ダッシュボード・部門会議 ／ 全体会議（数値報告・会議AI・全体会議振り返り）／ 小中等部（重要タスク報告・AI壁打ち）
   - 成績管理：本番レベル模試（成績入力・成績表・順位表・受験票・面談（個人成績）・県一斉模試の取り込み・模試の設定。下の「本番レベル模試」の節）

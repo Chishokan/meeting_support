@@ -55,7 +55,6 @@ export const APP_PATHS: Record<RoleAppId, readonly string[]> = {
     '/api/yoko-qa', // ダッシュボードの「要項」のカード
     '/api/zoom/meetings', // 部門会議の Zoom ミーティングを開始する
     '/api/zoom/minutes', // Zoom の録画から部門会議の議事録を作る
-    '/api/news', // 総合メニューの「新着のお知らせ」（議事録・事前共有・数値報告の期限）
   ],
   // 智翔館AI（app/(ai)/）
   'chishokan-ai': ['/ai', '/api/chishokan-ai'],
@@ -90,6 +89,15 @@ function appsOf(role: string | undefined): readonly RoleAppId[] | null {
   if (!role || (FULL_ROLES as readonly string[]).includes(role)) return null;
   if (!Object.prototype.hasOwnProperty.call(ROLE_APPS, role)) return [];
   return ROLE_APPS[role as HubRole] ?? [];
+}
+
+/**
+ * 社員か（全アプリを開くロール。ロールの無い従来のログインも社員）。
+ * 総合メニューの「新着のお知らせ」（app/api/news）は社員だけに出す。スタッフには出さない（2026-11-30 職員の指示）。
+ * /api/news は APP_PATHS に入れていないので、スタッフが開くと middleware が 403 を返す。
+ */
+export function isEmployeeRole(role: string | undefined): boolean {
+  return appsOf(role) === null;
 }
 
 /** そのロールで、総合メニューにアプリのカードを出すか。 */
