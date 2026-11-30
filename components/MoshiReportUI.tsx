@@ -2,7 +2,8 @@
 
 // 成績管理：成績表・順位表（/moshi/report）。上の「見る模試」で本番レベル模試と県一斉模試を切り替える。
 // 本番レベル模試：
-//   - 順位表：5教科合計の高い順（入力シートの「順位表」タブに当たる）。印刷・CSV
+//   - 順位表：5教科合計の高い順（入力シートの「順位表」タブに当たる）。印刷・CSV。
+//     ［得点（平均点）］と［偏差値］で表の中身を切り替える。偏差値は成績表と同じ（reportFigures：換算の平均点・標準偏差があればその値）
 //   - 平均点：全体と校舎ごとの平均点、大問ごとの平均得点率
 //   - 個人成績表：生徒を選んで、1人1枚（A4）で印刷する
 //   順位・偏差値は智翔館の受験者の中でのもの（lib/moshi/model.ts の computeStats）。
@@ -10,9 +11,9 @@
 
 import { useMemo, useState } from 'react';
 import {
-  SUBJECT_KEYS, SUBJECT_NAMES, SUBJECT_SHORT, byExamNo, campusInfo, computeStats, examMax, rankedRows,
+  SUBJECT_KEYS, SUBJECT_NAMES, SUBJECT_SHORT, byExamNo, campusInfo, computeStats, examMax, rankedRows, reportFigures,
   kenExams, subjectMax, subjectOf, toCsv,
-  type ExamStats, type KenitsuResult, type RowStat,
+  type ExamStats, type KenitsuResult, type RowStat, type StatKey,
 } from '@/lib/moshi/model';
 import { schoolName } from '@/lib/moshi/schools';
 import { FitSheet, ReportSheet } from './MoshiReportSheet';
@@ -79,18 +80,40 @@ export default function MoshiReportUI({ name }: { name: string }) {
 
 // ---- 順位表 ----------------------------------------------------------------
 
+type RankView = 'score' | 'dev';
+const DEV_KEYS: StatKey[] = [...SUBJECT_KEYS, 'k3', 'k5'];
+const DEV_HEAD: Record<StatKey, string> = { ja: '国', en: '英', ma: '数', so: '社', sc: '理', k3: '3教科', k5: '5教科' };
+
 function RankTab({ stats, campus }: { stats: ExamStats; campus: string }) {
   const { exam } = stats;
+  const [view, setView] = useState<RankView>('score');
   const rows = rankedRows(stats, campus || undefined);
   const ranked = rows.filter((x) => x.total != null);
   const rest = rows.filter((x) => x.total == null && SUBJECT_KEYS.some((k) => x.sub[k] != null));
   const none = rows.filter((x) => SUBJECT_KEYS.every((k) => x.sub[k] == null));
+  // 生徒ごとの偏差値（成績表と同じ。換算の平均点・標準偏差があればその値、無い教科は智翔館の受験者で計算）
+  const devs = useMemo(() => {
+    const m = new Map<string, Partial<Record<StatKey, number | null>>>();
+    for (const x of rankedRows(stats, campus || undefined)) {
+      m.set(x.r.id, Object.fromEntries(reportFigures(stats, x).map((f) => [f.key, f.dev])));
+    }
+    return m;
+  }, [stats, campus]);
+  const devOf = (x: RowStat, k: StatKey) => devs.get(x.r.id)?.[k] ?? null;
+  const devMean = (k: StatKey) => {
+    const v = ranked.map((x) => devOf(x, k)).filter((d): d is number => d != null);
+    return v.length ? v.reduce((a, d) => a + d, 0) / v.length : null;
+  };
+  const outside = Object.values(exam.outside?.mean ?? {}).some((v) => v != null);
 
   function csv() {
-    const head = ['順位', '校舎内順位', '校舎', '受験番号', '氏名', ...SUBJECT_KEYS.map((k) => SUBJECT_NAMES[k]), '合計', '偏差値', '第一志望', '第二志望', '第三志望', '第四志望'];
+    const head = ['順位', '校舎内順位', '校舎', '受験番号', '氏名', ...SUBJECT_KEYS.map((k) => SUBJECT_NAMES[k]), '合計',
+      ...DEV_KEYS.map((k) => `${k === 'k3' ? '三教科' : k === 'k5' ? '五教科' : SUBJECT_NAMES[k as (typeof SUBJECT_KEYS)[number]]}偏差値`),
+      '第一志望', '第二志望', '第三志望', '第四志望'];
     const body = rows.map((x) => [
       x.rank ?? '', x.campusRank ?? '', x.r.campus, x.r.examNo, x.r.name,
-      ...SUBJECT_KEYS.map((k) => x.sub[k] ?? ''), x.total ?? '', x.dev == null ? '' : fmt1(x.dev),
+      ...SUBJECT_KEYS.map((k) => x.sub[k] ?? ''), x.total ?? '',
+      ...DEV_KEYS.map((k) => { const d = x.total != null ? devOf(x, k) : null; return d == null ? '' : fmt1(d); }),
       ...x.r.choices.map(schoolName),
     ]);
     downloadCsv(`${exam.name}_順位表_${campus || '全校舎'}.csv`, toCsv([head, ...body]));
@@ -99,11 +122,16 @@ function RankTab({ stats, campus }: { stats: ExamStats; campus: string }) {
   return (
     <section className="ms-sheet">
       <div className="ms-toolbar ms-noprint">
+        <div className="ms-seg" role="tablist" aria-label="順位表の中身">
+          <button type="button" role="tab" aria-selected={view === 'score'} className={view === 'score' ? 'on' : ''} onClick={() => setView('score')}>得点（平均点）</button>
+          <button type="button" role="tab" aria-selected={view === 'dev'} className={view === 'dev' ? 'on' : ''} onClick={() => setView('dev')}>偏差値</button>
+        </div>
+        <span className="ms-spacer" />
         <button type="button" className="ms-btn" onClick={printPortrait}>印刷する</button>
         <button type="button" className="ms-btn ms-btn-sub" onClick={csv} disabled={!rows.length}>CSV で書き出す</button>
       </div>
-      <h2 className="ms-print-title">{exam.name}　順位表（{campusLabel(campus)}）</h2>
-      {!ranked.length ? <p className="ms-note">5教科すべての得点が入った人がまだいません。</p> : (
+      <h2 className="ms-print-title">{exam.name}　順位表{view === 'dev' ? '（偏差値）' : ''}（{campusLabel(campus)}）</h2>
+      {!ranked.length ? <p className="ms-note">5教科すべての得点が入った人がまだいません。</p> : view === 'score' ? (
         <table className="ms-table ms-rank">
           <thead>
             <tr>
@@ -122,17 +150,48 @@ function RankTab({ stats, campus }: { stats: ExamStats; campus: string }) {
                 <td className="ms-name">{x.r.name}</td>
                 {SUBJECT_KEYS.map((k) => <td key={k} className="num">{x.sub[k]}</td>)}
                 <td className="num"><b>{x.total}</b></td>
-                <td className="num">{fmt1(x.dev)}</td>
+                <td className="num">{fmt1(devOf(x, 'k5'))}</td>
                 <td className="ms-school">{schoolName(x.r.choices[0] ?? '')}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <th colSpan={5}>平均（{campusLabel(campus)}・{ranked.length}人）</th>
+              <th colSpan={5}>平均点（{campusLabel(campus)}・{ranked.length}人）</th>
               {SUBJECT_KEYS.map((k) => <td key={k} className="num">{fmt1((campus ? stats.byCampus[campus] : stats.overall)?.sub[k]?.mean)}</td>)}
               <td className="num">{fmt1((campus ? stats.byCampus[campus] : stats.overall)?.total?.mean)}</td>
-              <td colSpan={2}></td>
+              <td className="num">{fmt1(devMean('k5'))}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      ) : (
+        <table className="ms-table ms-rank">
+          <thead>
+            <tr>
+              <th>順位</th><th>校舎内</th><th>校舎</th><th>受験番号</th><th>氏名</th>
+              {DEV_KEYS.map((k) => <th key={k}>{DEV_HEAD[k]}</th>)}
+              <th>第一志望</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranked.map((x) => (
+              <tr key={x.r.id}>
+                <td className="num">{x.rank}</td>
+                <td className="num">{x.campusRank}</td>
+                <td>{x.r.campus}</td>
+                <td className="num">{x.r.examNo}</td>
+                <td className="ms-name">{x.r.name}</td>
+                {DEV_KEYS.map((k) => <td key={k} className="num">{k === 'k5' ? <b>{fmt1(devOf(x, k))}</b> : fmt1(devOf(x, k))}</td>)}
+                <td className="ms-school">{schoolName(x.r.choices[0] ?? '')}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th colSpan={5}>偏差値の平均（{campusLabel(campus)}・{ranked.length}人）</th>
+              {DEV_KEYS.map((k) => <td key={k} className="num">{fmt1(devMean(k))}</td>)}
+              <td></td>
             </tr>
           </tfoot>
         </table>
@@ -157,7 +216,10 @@ function RankTab({ stats, campus }: { stats: ExamStats; campus: string }) {
       {none.length > 0 && (
         <p className="ms-fine">得点が1つも入っていない人（未受験・未入力）：{none.length}人（{none.map((x) => x.r.name || x.r.examNo).join('、')}）</p>
       )}
-      <p className="ms-fine">順位・偏差値は、この回を受けた智翔館の中3生のうち5教科がそろった {stats.complete}人の中でのもの。同点は同じ順位。</p>
+      <p className="ms-fine">
+        順位は、この回を受けた智翔館の中3生のうち5教科がそろった {stats.complete}人の中でのもの（同点は同じ順位）。
+        偏差値は成績表と同じ値（{outside ? `${exam.outside?.source || '県全体の模試'}の平均点・標準偏差で換算。換算の値が無い教科は智翔館の受験者で計算` : '智翔館の受験者の中で計算'}）。
+      </p>
     </section>
   );
 }

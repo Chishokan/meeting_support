@@ -147,7 +147,7 @@ function QuestionTable({ stats, row }: { stats: ExamStats; row: RowStat }) {
                     <td className={`num${low ? ' kd-low' : ''}`}>{rate == null ? '—' : `${Math.round(rate * 100)}%`}</td>
                     <td className="num">{mean == null ? '—' : `${Math.round(mean * 100)}%`}</td>
                     {showRef && (() => {
-                      if (own(k)) return <td className="num kd-ken-mean kd-own-mean" title="問題が資料と違うので、塾内の正解率">{mean == null ? '—' : `${Math.round(mean * 100)}%※`}</td>;
+                      if (own(k)) return <td className="num kd-ken-mean kd-own-mean" title="問題が資料と違うので、塾内の正解率">{mean == null ? '—' : `${Math.round(mean * 100)}%`}</td>;
                       const c = pq?.[k]?.[i];
                       if (c === 'skip') return null;
                       return <td className="num kd-ken-mean" rowSpan={c ? c.span : 1}>{c ? `${c.rate}%` : '—'}</td>;
@@ -169,7 +169,7 @@ function QuestionTable({ stats, row }: { stats: ExamStats; row: RowStat }) {
         得点率が塾平均より低い大問は赤。塾平均は、この回を受けた智翔館の受験者の得点率の平均です。
         {pq && `県平均は${past!.questionsSource}（${past!.label}の県全体の得点率をもとにしたもの）。`}
         {SUBJECT_KEYS.some(own)
-          ? `※は問題が資料と違う教科（${SUBJECT_KEYS.filter(own).map((k) => SUBJECT_NAMES[k]).join('・')}）で、県平均の欄に塾内の正解率を出しています。`
+          ? `${SUBJECT_KEYS.filter(own).map((k) => SUBJECT_NAMES[k]).join('・')}は問題が資料と違うので、県平均の欄に塾内の正解率を出しています。`
           : pq && '大問の配点が資料と合わない教科は、県平均を出しません（塾平均を見てください）。'}
       </p>
     </>
