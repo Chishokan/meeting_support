@@ -1058,6 +1058,48 @@ node scripts/check-yoko.mjs --confirmed # 確定のものだけ（不足があ�
   `status` を戻して外すこと。
 - 個人情報は入れない（要項は対外資料なので通常は問題ないが、社内共有メモ等を混ぜないこと）。
 
+## 門配のスキマバイト募集（採用LINE の応募画面 /sukima・門配管理「スキマ応募」）
+すでに予定が立っている門配（門配管理の今後の予定）に、追加で人を募集するしくみ（人事の依頼、2026-11-30）。
+**応募の入り口は採用LINEだけ**。インスタでは「採用LINEに登録して『スキマバイト』と送ってね」と案内し、応募ページには直接つながない
+（LINE のアカウントで本人が分かるようにするため）。
+
+流れ：
+1. 応募したい人が採用LINE（@271yqsvj）のリッチメニュー［スキマバイト応募］を押すか、トークで「スキマバイト」と送る（応答メッセージのリンク）
+2. LINE の中で応募画面（`/sukima`。LIFF）が開く。LINE ログインの ID トークンをサーバで確かめ、userId・表示名を取り出す（画面から来た名前は信じない）。
+   友だち追加がまだなら、先に追加してもらう
+3. 今後の門配（中止・報告済み・締め切りでないもの。既定は明日〜35日後）から出られる回を選び、名前・所属などを入れて応募
+4. 本人のトークから採用LINEへ「【門配スキマ応募】…」が送られる（liff.sendMessages。担当がチャットで気づける。通数は使わない）
+5. 門配管理「スキマ応募」（管理部門だけ）で［担当にする］→ 門配の担当欄（空いていれば担当1・2、埋まっていれば担当2に「、」でつなぐ）と、
+   門配スタッフの名簿（所属「スキマバイト」）に入る。採用LINEのチャットで本人に送る文の下書きが出る
+6. 担当になった人は、スタッフ用画面（/monpai-staff）に 所属「スキマバイト」→名前 でログインして実績を報告する
+
+画面・ファイル：
+- 応募画面 `app/(sukima)/sukima/`・`components/SukimaApplyUI.tsx`。API は `/api/sukima/*`（slots＝ログインなしで日付・時間・地区・学校だけ／me・apply・cancel＝LINE の ID トークンが要る）
+- 門配管理 `/monpai/sukima`・`components/MonpaiSukimaUI.tsx`・`/api/monpai/sukima`（MASTER_EDIT_DEPTS だけ）。
+  タブ：応募（担当にする・見送り・担当を外す）／募集中の回（回ごとに締め切る・再開）／発信（インスタ用の画像 4:5・9:16 とキャプション、採用LINEの応答メッセージの文）
+- 計算と文面 `lib/monpai/sukima.ts`（募集の文言は SUKIMA_COPY にまとめた。時給・時間・連絡の受付時間を変えるときはここ）、
+  保存 `lib/monpai/sukimaStore.ts`、LINE の確認 `lib/monpai/lineAuth.ts`。テストは `npm test`（lib/monpai/sukima.test.ts）
+- 担当欄の2人書き（「中山、山田太郎」）は、model.ts の isMine・staffNames が1人ずつに分けて読む
+
+セットアップ（本番と dev で1回ずつ）：
+1. Supabase の SQL Editor で `supabase/migrations/0008_monpai_sukima.sql` を実行（chishokan_dev と chishokan_prod の2回）
+2. LINE Developers：プロバイダー「株式会社智翔館」に **LINE ログインチャネル**を作る（採用LINEの Messaging API チャネル 2012665579 とは別）
+   - 「リンクされたLINE公式アカウント」に【採用】智翔館公式（@271yqsvj）を選ぶ（友だち追加の確認に使う）
+   - LIFF を追加：サイズ Full、エンドポイント URL `https://meeting-support.vercel.app/sukima`（dev 用は `https://meeting-support-dev.vercel.app/sukima` で別の LIFF）、
+     Scope は openid・profile・chat_message.write、友だち追加オプションは On
+   - チャネルを**公開**にする（開発中のままだと、チャネルの管理者・テスターしかログインできない）
+3. Vercel の環境変数：`SUKIMA_LIFF_ID`（LIFF ID。本番と dev で別の値）・`SUKIMA_LINE_CHANNEL_ID`（LINE ログインチャネルのチャネル ID）。
+   チャネルシークレットは使わない
+4. 採用LINE（LINE Official Account Manager）：キーワード「スキマバイト」の応答メッセージ（ID 82555306）を、「スキマ応募」→「発信」に出る文に差し替える。
+   リッチメニューに［スキマバイト応募］のボタン（リンク＝`https://liff.line.me/<LIFF ID>`）を足す。応答メッセージとリッチメニューは通数を使わない
+
+触るときの注意：
+- 応募者の個人情報（名前・ふりがな・所属・電話・LINE の表示名と userId）は Supabase にだけ置く。門配の日から365日たった応募と、
+  応募が残っていない応募者は、vercel.json の cron が毎日 `/api/monpai/sukima/purge` で消す（CRON_SECRET が要る）
+- 応募の締め切りは回ごと（monpai_sukima_closed）。門配の記録そのものには列を足していない（スプレッドシートの保存先とそろえる必要がない）
+- 応募画面は採用LINEの中で開く前提。LINE の外のブラウザで開くと LINE ログインの画面に移る
+- 採用LINEの Webhook は「紹介のお願い 自動送信」の Apps Script が受けている。応募の文（【門配スキマ応募】）は入社登録ではないので、Apps Script は何もしない
+
 ## 適性検査アプリ（講師・事務スタッフ・社員の採用選考）
 現行の「塾講師適性検査」（Zinzycle社の受託システム。100問・はい／いいえ・A/B/C判定）を移したもの。
 講師（学生パート講師）だけでなく、**事務スタッフ・社員**も判定できる。設計の詳細は
