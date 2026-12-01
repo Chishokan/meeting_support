@@ -285,13 +285,17 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
   // 受験番号は校舎ごと（県一斉模試と同じ）なので、その校舎の番号だけを見る
   const usedNos = useMemo(() => results.filter((r) => r.examId === examId && r.campus === campus).map((r) => r.examNo), [results, examId, campus]);
 
-  function addRows(list: Omit<MoshiResult, 'id' | 'examId' | 'campus' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>[]): string[] {
+  // campus を付けた行はその校舎に足す（入力シートの CSV を全校舎まとめて取り込んだとき）。付けなければ選んでいる校舎
+  function addRows(list: (Omit<MoshiResult, 'id' | 'examId' | 'campus' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'> & { campus?: string })[]): string[] {
     if (!exam) return [];
-    const nos = [...usedNos];
+    const nosOf = new Map<string, string[]>([[campus, [...usedNos]]]);
     const made: MoshiResult[] = list.map((x) => {
-      const examNo = x.examNo || nextExamNo(campus, nos);
+      const c = x.campus || campus;
+      if (!nosOf.has(c)) nosOf.set(c, resultsRef.current.filter((r) => r.examId === exam.id && r.campus === c).map((r) => r.examNo));
+      const nos = nosOf.get(c)!;
+      const examNo = x.examNo || nextExamNo(c, nos);
       nos.push(examNo);
-      return { ...x, examNo, id: newId(), examId: exam.id, campus, createdAt: '', createdBy: '', updatedAt: '', updatedBy: '' };
+      return { ...x, examNo, id: newId(), examId: exam.id, campus: c, createdAt: '', createdBy: '', updatedAt: '', updatedBy: '' };
     });
     setResults((rs) => [...rs, ...made]);
     setOrder((o) => [...o, ...made.map((m) => m.id)]);
@@ -568,6 +572,7 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
         {importing && (
           <ImportDialog
             source={importing} exam={exam} campus={campus} current={mine}
+            examRows={results.filter((r) => r.examId === exam.id)}
             onClose={() => setImporting(null)}
             onPickFile={() => csvInput.current?.click()}
             onApply={(plan) => {
@@ -603,7 +608,7 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
               const changed = marks.map(([id]) => id);
               addRows(plan.add.map((p) => ({
                 examNo: p.examNo, name: p.name, gender: p.gender, choices: [0, 1, 2, 3].map((i) => p.choices[i] ?? ''),
-                scores: p.scores ?? emptyScores(exam), comment: '',
+                scores: p.scores ?? emptyScores(exam), comment: '', ...(p.campus ? { campus: p.campus } : {}),
               })));
               setImporting(null);
               const same = plan.update.length - changed.length;
@@ -761,13 +766,28 @@ const RosterRow = memo(function RosterRow({ r, ri, onUpdate, onKey, onRemove }: 
 
 // ---- 取り込み（入力シートの CSV） ------------------------------------------------
 
-function ImportDialog({ source, exam, campus, current, onClose, onPickFile, onApply }: {
-  source: ImportSource; exam: MoshiExam; campus: string; current: MoshiResult[];
+function ImportDialog({ source, exam, campus, current, examRows, onClose, onPickFile, onApply }: {
+  source: ImportSource; exam: MoshiExam; campus: string; current: MoshiResult[]; examRows: MoshiResult[];
   onClose: () => void; onPickFile: () => void; onApply: (plan: ReturnType<typeof planPaste>) => void;
 }) {
-  const parsed = useMemo(() => parseInputSheetCsv(source.text, exam, campus, toKenCode), [source, exam, campus]);
-  const plan = useMemo(() => planPaste(parsed.rows, current), [parsed, current]);
-  const others = parsed.rows.filter((p) => p.examNo && campusOfExamNo(p.examNo) && campusOfExamNo(p.examNo) !== campus);
+  // ほかの校舎の行がある CSV は、「すべての校舎の行を取り込む」でその行の校舎に入れられる
+  const [allCampuses, setAllCampuses] = useState(false);
+  const one = useMemo(() => parseInputSheetCsv(source.text, exam, campus, toKenCode), [source, exam, campus]);
+  const parsed = useMemo(() => (allCampuses ? parseInputSheetCsv(source.text, exam, campus, toKenCode, { allCampuses: true }) : one), [allCampuses, one, source, exam, campus]);
+  const plan = useMemo(() => {
+    if (!allCampuses) return planPaste(parsed.rows, current);
+    // 校舎ごとに、その校舎の名簿に当てる
+    const out: ReturnType<typeof planPaste> = { add: [], update: [] };
+    for (const c of [...new Set(parsed.rows.map((p) => p.campus || campus))]) {
+      const p = planPaste(parsed.rows.filter((x) => (x.campus || campus) === c), examRows.filter((r) => r.campus === c));
+      out.add.push(...p.add.map((x) => ({ ...x, campus: c })));
+      out.update.push(...p.update);
+    }
+    return out;
+  }, [allCampuses, parsed, current, examRows, campus]);
+  const byCampus = allCampuses ? [...new Set(parsed.rows.map((p) => p.campus || campus))].map((c) => `${campusInfo(c)?.label ?? c} ${parsed.rows.filter((p) => (p.campus || campus) === c).length}人`).join('・') : '';
+  const noName = plan.add.filter((p) => !p.name).length;
+  const others = allCampuses ? [] : parsed.rows.filter((p) => p.examNo && campusOfExamNo(p.examNo) && campusOfExamNo(p.examNo) !== campus);
   const withScores = parsed.rows.filter((p) => p.scores).length;
   const backFromAbsent = plan.update.filter((u) => u.row.scores && u.target.absent).length;
   const label = campusInfo(campus)?.label ?? campus;
@@ -782,14 +802,21 @@ function ImportDialog({ source, exam, campus, current, onClose, onPickFile, onAp
         <h2>入力シートを取り込む（CSV）（{label}）</h2>
         <p className="ms-fine">
           ［入力シートを書き出す（CSV）］で出したファイル（Excel で得点を入れて保存し直したものでもかまいません）を読みます。
-          1行目の見出しで列を当てるので、「計」「合計」の列は読みません（大問の得点だけを使います）。校舎の列があれば、{label}の行だけを読みます。
+          1行目の見出しで列を当てるので、「計」「合計」の列は読みません（大問の得点だけを使います）。校舎の列があれば、{label}の行だけを読みます（下のチェックで全校舎まとめても読めます）。氏名の列の無い「成績だけ」の CSV は、受験番号で名簿に当てます。
         </p>
         <p className="ms-file">
           <span>ファイル：<b>{source.fileName}</b></span>
           <button type="button" className="ms-btn ms-btn-sub" onClick={onPickFile}>別のファイルを選ぶ</button>
         </p>
+        {(one.otherCampuses || allCampuses) && (
+          <label className="ms-check ms-all-campus">
+            <input type="checkbox" checked={allCampuses} onChange={(e) => setAllCampuses(e.target.checked)} />
+            すべての校舎の行を取り込む（行ごとに、その行の校舎の名簿に入れます）
+          </label>
+        )}
         <div className="ms-paste-sum">
-          <p>読めた行：{parsed.rows.length}人（得点あり {withScores}人）→ 追加 {plan.add.length}人・名簿にある人の更新 {plan.update.length}人</p>
+          <p>読めた行：{parsed.rows.length}人（得点あり {withScores}人）{byCampus && `［${byCampus}］`}→ 追加 {plan.add.length}人・名簿にある人の更新 {plan.update.length}人</p>
+          {noName > 0 && <p className="warn">{noName}人は名簿に無い受験番号で、氏名もありません。先に名簿（氏名の入った CSV）を取り込むか、受験番号・校舎を確かめてください。</p>}
           {!parsed.rows.length && <p className="warn">読める行がありませんでした。入力シートの CSV か、校舎の選び間違いがないか確かめてください。</p>}
           {others.length > 0 && <p className="warn">{others.length}人は受験番号が{[...new Set(others.map((o) => campusOfExamNo(o.examNo)))].join('・')}の番号です。校舎の選び間違いがないか確かめてください。</p>}
           {backFromAbsent > 0 && <p className="warn">「受験しない」にしている {backFromAbsent}人に得点が入っています。取り込むと受験したことになります。</p>}

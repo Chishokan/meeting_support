@@ -3985,3 +3985,4 @@ body.ms-focus .ms .page-head, body.ms-focus .ms-kind { display: none; }
 .kd-own-mean { color: #8a6a2a; }
 .ms-grade-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #e6f0fa; color: #1f4e78; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 .ms-junior-bar { margin-bottom: 4px; }
+.ms-all-campus { margin: 8px 0 2px; padding: 6px 10px; border: 1px solid #f1d5b3; border-radius: 8px; background: #fff8f0; font-weight: 600; }

@@ -815,9 +815,14 @@ export type PastedRow = {
   gender: Gender;
   choices: string[];
   scores: Scores | null; // 得点の列が読めたときだけ
+  campus?: string;       // 入力シートの CSV を全校舎まとめて読んだときの、その行の校舎
 };
 
-export type PasteResult = { rows: PastedRow[]; warnings: string[] };
+export type PasteResult = {
+  rows: PastedRow[];
+  warnings: string[];
+  otherCampuses?: Record<string, number>; // 選んでいる校舎と違う校舎の行の数（校舎の列があるときだけ）
+};
 
 /**
  * スプレッドシートからコピーした行を読む。次の形に対応する（タブ区切り・見出しの行は読み飛ばす）。
@@ -966,12 +971,18 @@ export function inputSheetRows(exam: MoshiExam, results: MoshiResult[], schoolNa
  *   - 教科の大問の列が今回の回と合わない（別の回の CSV など）教科は、得点を読まない
  *   - 見出しに大問の列が無い CSV（前の入力シートをそのまま CSV で保存したものなど）は、貼り付けと同じ読み方（parsePaste）にする
  */
-export function parseInputSheetCsv(text: string, exam: MoshiExam, campus: string, mapLegacy?: (code: string) => string): PasteResult {
+export function parseInputSheetCsv(
+  text: string, exam: MoshiExam, campus: string, mapLegacy?: (code: string) => string, opts: { allCampuses?: boolean } = {},
+): PasteResult {
   const all = parseCsv(text);
   const squash = (r: string[]) => r.map((h) => h.replace(/[\s　]+/g, ''));
-  const hi = all.findIndex((r, i) => i < 10 && squash(r).includes('受験番号') && squash(r).includes('氏名'));
+  // 見出しの行：受験番号と、氏名か大問の列（氏名の無い「成績だけ」の CSV も、受験番号で名簿に当てて読める）
+  const hi = all.findIndex((r, i) => i < 10 && squash(r).includes('受験番号')
+    && (squash(r).includes('氏名') || SUBJECT_KEYS.some((k) => squash(r).includes(`${SUBJECT_NAMES[k]}1`))));
   const head = hi === -1 ? [] : squash(all[hi]);
-  if (hi === -1 || !SUBJECT_KEYS.some((k) => head.includes(`${SUBJECT_NAMES[k]}1`))) {
+  // 見出しに大問の列も校舎の列も無い CSV（前の入力シートをそのまま保存したもの）は、貼り付けと同じ読み方。
+  // 校舎の列があれば、名簿だけの CSV（校舎・受験番号・氏名）も見出しで読む
+  if (hi === -1 || (!SUBJECT_KEYS.some((k) => head.includes(`${SUBJECT_NAMES[k]}1`)) && !head.includes('校舎'))) {
     return parsePaste(all.map((r) => r.map((c) => c.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n'), exam, mapLegacy);
   }
   const at = (n: string) => head.indexOf(n);
@@ -999,15 +1010,21 @@ export function parseInputSheetCsv(text: string, exam: MoshiExam, campus: string
   const cell = (r: string[], i: number) => (i === -1 ? '' : (r[i] ?? '').trim());
   const rows: PastedRow[] = [];
   const others: Record<string, number> = {};
+  const unknown: Record<string, number> = {};
   const seen = new Set<string>();
   for (let li = hi + 1; li < all.length; li++) {
     const r = all[li];
     const lineNo = li + 1;
     const c = cell(r, iCampus);
-    if (c && campus) {
+    let rowCampus = '';
+    if (c) {
       const info = MOSHI_CAMPUSES.find((x) => x.name === c || x.label === c);
-      if (info?.name !== campus) { others[info?.name ?? c] = (others[info?.name ?? c] ?? 0) + 1; continue; }
-    }
+      if (opts.allCampuses) {
+        // 全校舎まとめて読む：その行の校舎に入れる（分からない校舎の行は読まない）
+        if (!info) { unknown[c] = (unknown[c] ?? 0) + 1; continue; }
+        rowCampus = info.name;
+      } else if (campus && info?.name !== campus) { others[info?.name ?? c] = (others[info?.name ?? c] ?? 0) + 1; continue; }
+    } else if (opts.allCampuses) rowCampus = campus;
     const rawNo = toHalf(cell(r, iNo)).replace(/\s/g, '');
     const examNo = /^\d{1,10}$/.test(rawNo) ? normalizeExamNo(rawNo) : '';
     const name = normalizeName(cell(r, iName));
@@ -1028,15 +1045,20 @@ export function parseInputSheetCsv(text: string, exam: MoshiExam, campus: string
     }
     const scores = any ? sc : null;
     if (!name && !scores) continue;
-    const label = examNo ? `${lineNo}行目（受験番号 ${examNo}）` : `${lineNo}行目`;
-    if (examNo && seen.has(examNo)) { warnings.push(`${label}：同じ受験番号の行が前にあるので、この行は読みませんでした`); continue; }
-    if (examNo) seen.add(examNo);
+    const label = examNo ? `${lineNo}行目（${rowCampus ? `${rowCampus} ` : ''}受験番号 ${examNo}）` : `${lineNo}行目`;
+    const key = `${rowCampus}|${examNo}`; // 受験番号は校舎ごと
+    if (examNo && seen.has(key)) { warnings.push(`${label}：同じ受験番号の行が前にあるので、この行は読みませんでした`); continue; }
+    if (examNo) seen.add(key);
+    // 氏名の列の無い CSV（成績だけ）は、受験番号で名簿に当てる。受験番号も無い行は当てられない
+    if (iName === -1 && !examNo) { warnings.push(`${label}：氏名も受験番号も無いので、この行は読みませんでした`); continue; }
     if (bad) warnings.push(`${label}：${bad} の得点が読めないか配点を超えているので、空欄にしました`);
-    rows.push({ examNo, name, gender, choices, scores });
+    rows.push({ examNo, name, gender, choices, scores, ...(opts.allCampuses ? { campus: rowCampus } : {}) });
   }
   const o = Object.entries(others);
-  if (o.length) warnings.unshift(`ほかの校舎の行（${o.map(([k, n]) => `${k} ${n}人`).join('・')}）は読みませんでした。校舎を選び直して取り込んでください`);
-  return { rows, warnings };
+  if (o.length) warnings.unshift(`ほかの校舎の行（${o.map(([k, n]) => `${k} ${n}人`).join('・')}）は読みませんでした。校舎を選び直すか、「すべての校舎の行を取り込む」にチェックを入れてください`);
+  const u = Object.entries(unknown);
+  if (u.length) warnings.unshift(`校舎の分からない行（${u.map(([k, n]) => `${k} ${n}人`).join('・')}）は読みませんでした`);
+  return { rows, warnings, ...(o.length ? { otherCampuses: others } : {}) };
 }
 
 // ---- 成績表（元の帳票「公立高校・高専本番レベル模試」の形） ----------------------

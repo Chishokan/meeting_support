@@ -1047,3 +1047,34 @@ test('中1・中2の回：国語・英語・数学の3教科。中3の回をも�
   assert.deepEqual(back.rows[0].scores?.so, []);
   assert.equal(back.warnings.length, 0);
 });
+
+test('入力シートの CSV：氏名の無い「成績だけ」の CSV と、全校舎まとめての取り込み', () => {
+  const j = exam({ id: 'exam-j2', grade: '中1', subjects: DEFAULT_SUBJECTS.map((s) => (['so', 'sc'].includes(s.key) ? { ...s, questions: [] } : s)) });
+  // 名簿だけ（校舎・受験番号・氏名）
+  const roster = '\uFEFF校舎,受験番号,氏名\r\n日野校,0301,山田　太郎\r\n日野校,0302,佐藤　花子\r\n駅前校,0301,鈴木　一郎\r\n';
+  const r1 = parseInputSheetCsv(roster, j, '日野校');
+  assert.equal(r1.rows.length, 2);
+  assert.deepEqual(r1.otherCampuses, { 駅前校: 1 });
+  const all = parseInputSheetCsv(roster, j, '日野校', undefined, { allCampuses: true });
+  assert.equal(all.rows.length, 3);
+  assert.deepEqual(all.rows.map((x) => `${x.campus}|${x.examNo}|${x.name}`), ['日野校|0301|山田　太郎', '日野校|0302|佐藤　花子', '駅前校|0301|鈴木　一郎']);
+  assert.equal(all.otherCampuses, undefined);
+  assert.equal(all.warnings.length, 0);
+  // 成績だけ（氏名の列なし）：受験番号で当てる。空欄の英語は空欄のまま
+  const scores = '\uFEFF校舎,受験番号,国語1,国語2,国語3,国語4,英語1,英語2,英語3,英語4,数学1,数学2,数学3,数学4,数学5\r\n'
+    + '日野校,0301,20,10,25,12,20,20,8,25,25,10,10,12,20\r\n駅前校,0301,10,5,10,5,,,,,10,5,5,5,5\r\n日野校,,1,1,1,1,1,1,1,1,1,1,1,1,1\r\n';
+  const s1 = parseInputSheetCsv(scores, j, '日野校', undefined, { allCampuses: true });
+  assert.equal(s1.rows.length, 2);
+  assert.deepEqual(s1.rows[0].scores?.ja, [20, 10, 25, 12]);
+  assert.deepEqual(s1.rows[1].scores?.en, [null, null, null, null]);
+  assert.equal(s1.rows[1].campus, '駅前校');
+  assert.ok(s1.warnings.some((w) => /氏名も受験番号も無い/.test(w)));
+  // 名簿に当てる：校舎ごとに、受験番号で更新になる
+  const cur = [res({ examId: j.id, campus: '日野校', examNo: '0301', name: '山田　太郎' }, j), res({ examId: j.id, campus: '駅前校', examNo: '0301', name: '鈴木　一郎' }, j)];
+  for (const c of ['日野校', '駅前校']) {
+    const p = planPaste(s1.rows.filter((x) => x.campus === c), cur.filter((x) => x.campus === c));
+    assert.equal(p.update.length, 1);
+    assert.equal(p.add.length, 0);
+    assert.equal(p.update[0].target.campus, c);
+  }
+});
