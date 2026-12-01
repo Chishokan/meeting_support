@@ -1078,3 +1078,41 @@ test('入力シートの CSV：氏名の無い「成績だけ」の CSV と、�
     assert.equal(p.update[0].target.campus, c);
   }
 });
+
+test('中1・中2の成績表：推移・前回は同じ学年の回だけ。三教科の偏差値は中3と同じ基準（資料＋足す点）', () => {
+  const junior = (id: string, grade: string, date: string) => exam({
+    id, grade, date, name: `2026 本番レベル模試 ${Number(date.slice(5, 7))}月（${grade}）`,
+    subjects: DEFAULT_SUBJECTS.map((s) => (['so', 'sc'].includes(s.key) ? { ...s, questions: [] } : s)),
+  });
+  const j7 = junior('j1-07', '中1', '2026-07-19');
+  const j11 = junior('j1-11', '中1', '2026-11-22');
+  const k11 = junior('j2-11', '中2', '2026-11-22');
+  const s11 = exam({ id: 'e3-11' });
+  const me = { campus: '日野校', examNo: '0001', name: '山田　太郎' };
+  const sc = { ja: [20, 10, 20, 10], en: [20, 20, 5, 20], ma: [20, 10, 10, 10, 10] };
+  const rows = [
+    res({ ...me, examId: j7.id, s: sc }, j7), res({ ...me, examId: j11.id, s: sc }, j11),
+    res({ ...me, examId: k11.id, s: sc }, k11), res({ ...me, examId: s11.id, s: full([60, 60, 60, 60, 60]) }, s11),
+  ];
+  // 中1の画面は中1の回だけで集計する（MoshiJuniorReportUI）
+  const list = [j7, j11].map((e) => computeStats(e, rows));
+  const t = trendRows(list, j11, rows[1]);
+  assert.deepEqual(t.map((x) => x.key), ['j1-07', 'j1-11']);
+  assert.ok(t[1].current);
+  assert.notEqual(t[0].dev.k3, null);
+  // 渡した回に別の学年が混ざっても、推移は同じ学年だけ
+  assert.deepEqual(trendRows([...list, computeStats(k11, rows), computeStats(s11, rows)], j11, rows[1]).map((x) => x.key), ['j1-07', 'j1-11']);
+  const prev = prevRecordFor(list, [], j11, rows[1]);
+  assert.equal(prev?.id, 'j1-07');
+  assert.equal(prev?.stats.k3.score, 185); // 国60＋英65＋数60
+  // 過去の実施データを結ぶと、三教科の偏差値は資料の三教科（数学の足す点も足した平均）・標準偏差で出る
+  const p = PAST_EXAMS[0];
+  const linked = withPastRules({ ...j11, outside: { ...emptyOutside(), ref: p.id, shift: { ma: 9 } } });
+  const st = computeStats(linked, rows);
+  const f = reportFigures(st, st.rows[0]).find((x) => x.key === 'k3')!;
+  assert.equal(f.score, 185);
+  assert.ok(f.outside);
+  assert.equal(f.mean, linked.outside.mean.k3);
+  const want = 50 + (10 * (185 - (linked.outside.mean.k3 as number))) / (linked.outside.sd.k3 as number);
+  assert.ok(Math.abs((f.dev as number) - Math.min(75, Math.max(25, want))) < 1e-9);
+});
