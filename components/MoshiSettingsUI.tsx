@@ -320,50 +320,55 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
               })}
             </div>
 
-            <h2 className="ms-h2">受験票</h2>
-            <div className="ms-two">
-              <div>
-                <h3 className="ms-h3">時間割</h3>
-                <table className="ms-qtable">
-                  <thead><tr><th>内容</th><th>時刻</th><th></th></tr></thead>
-                  <tbody>
-                    {draft.schedule.map((row, i) => (
-                      <tr key={i}>
-                        <td><input value={row.label} maxLength={20} placeholder="例）国語" onChange={(e) => setDraft({ ...draft, schedule: draft.schedule.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} /></td>
-                        <td><input value={row.time} maxLength={30} placeholder="例）9:00〜9:50" onChange={(e) => setDraft({ ...draft, schedule: draft.schedule.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)) })} /></td>
-                        <td><button type="button" className="ms-x" onClick={() => setDraft({ ...draft, schedule: draft.schedule.filter((_, j) => j !== i) })}>消す</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {draft.schedule.length < MAX_SCHEDULE_ROWS && (
-                  <button type="button" className="ms-link" onClick={() => setDraft({ ...draft, schedule: [...draft.schedule, { label: '', time: '' }] })}>＋ 行を足す（受付・休憩など）</button>
-                )}
-              </div>
-              <div>
-                <label className="ms-field">
-                  <span>持ち物</span>
-                  <textarea value={draft.belongings} maxLength={600} rows={3} onChange={(e) => setDraft({ ...draft, belongings: e.target.value })} />
-                </label>
-                <label className="ms-field">
-                  <span>注意事項</span>
-                  <textarea value={draft.notes} maxLength={600} rows={4} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
-                </label>
-              </div>
-            </div>
-            <h3 className="ms-h3">会場（空欄なら「智翔館 ○○校」）</h3>
-            <div className="ms-venues">
-              {CAMPUS_NAMES.map((c) => (
-                <label key={c} className="ms-field">
-                  <span>{campusInfo(c)?.label}</span>
-                  <input
-                    value={draft.venues[c] ?? ''} maxLength={40}
-                    placeholder={`智翔館 ${campusInfo(c)?.label ?? c}`}
-                    onChange={(e) => setDraft({ ...draft, venues: { ...draft.venues, [c]: e.target.value } })}
-                  />
-                </label>
-              ))}
-            </div>
+            {/* 受験票の欄は中3の回だけ（中1・中2の特待生選抜テストには受験票が無い） */}
+            {!isJuniorGrade(draft.grade) && (
+              <>
+                <h2 className="ms-h2">受験票</h2>
+                <div className="ms-two">
+                  <div>
+                    <h3 className="ms-h3">時間割</h3>
+                    <table className="ms-qtable">
+                      <thead><tr><th>内容</th><th>時刻</th><th></th></tr></thead>
+                      <tbody>
+                        {draft.schedule.map((row, i) => (
+                          <tr key={i}>
+                            <td><input value={row.label} maxLength={20} placeholder="例）国語" onChange={(e) => setDraft({ ...draft, schedule: draft.schedule.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} /></td>
+                            <td><input value={row.time} maxLength={30} placeholder="例）9:00〜9:50" onChange={(e) => setDraft({ ...draft, schedule: draft.schedule.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)) })} /></td>
+                            <td><button type="button" className="ms-x" onClick={() => setDraft({ ...draft, schedule: draft.schedule.filter((_, j) => j !== i) })}>消す</button></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {draft.schedule.length < MAX_SCHEDULE_ROWS && (
+                      <button type="button" className="ms-link" onClick={() => setDraft({ ...draft, schedule: [...draft.schedule, { label: '', time: '' }] })}>＋ 行を足す（受付・休憩など）</button>
+                    )}
+                  </div>
+                  <div>
+                    <label className="ms-field">
+                      <span>持ち物</span>
+                      <textarea value={draft.belongings} maxLength={600} rows={3} onChange={(e) => setDraft({ ...draft, belongings: e.target.value })} />
+                    </label>
+                    <label className="ms-field">
+                      <span>注意事項</span>
+                      <textarea value={draft.notes} maxLength={600} rows={4} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+                    </label>
+                  </div>
+                </div>
+                <h3 className="ms-h3">会場（空欄なら「智翔館 ○○校」）</h3>
+                <div className="ms-venues">
+                  {CAMPUS_NAMES.map((c) => (
+                    <label key={c} className="ms-field">
+                      <span>{campusInfo(c)?.label}</span>
+                      <input
+                        value={draft.venues[c] ?? ''} maxLength={40}
+                        placeholder={`智翔館 ${campusInfo(c)?.label ?? c}`}
+                        onChange={(e) => setDraft({ ...draft, venues: { ...draft.venues, [c]: e.target.value } })}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
 
             <h2 className="ms-h2">成績表に使う参考データ（任意）</h2>
             <p className="ms-fine">
