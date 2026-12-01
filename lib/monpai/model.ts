@@ -126,10 +126,12 @@ export function weekOf(date: string): string {
 export function isMine(r: Pick<MonpaiRecord, 'staff1' | 'staff2'>, name: string): boolean {
   const me = name.replace(/[\s　]/g, '');
   if (!me) return false;
-  return [r.staff1, r.staff2].some((s) => {
-    const t = s.replace(/[\s　]/g, '');
-    return t.length >= 2 && (me.startsWith(t) || t === me);
-  });
+  // 「中山、松田」の2人書き（スキマバイトで3人目を足したときなど）も1人ずつ見る。
+  // 「松田 花子」のような名前の中の空白では分けない（これまでどおり「松田花子」として見る）
+  return [r.staff1, r.staff2]
+    .flatMap((s) => (s || '').split(/[、,，・]+/))
+    .map((s) => s.replace(/[\s　]/g, ''))
+    .some((t) => t.length >= 2 && (me.startsWith(t) || t === me));
 }
 
 /** 担当欄の名前を1人ずつに分ける（「中山、松田」「越智・溝口」の2人書きも1人ずつ）。 */
@@ -232,8 +234,9 @@ export function validateRecord(body: unknown): { ok: true; value: RecordInput } 
     value: {
       date, district, school, status, reason,
       time: str('time', 40),
-      staff1: str('staff1', 30),
-      staff2: str('staff2', 30),
+      // 担当2は「中山、松田」の2人書きもある（スキマバイトで人を足したとき）ので長めにとる
+      staff1: str('staff1', 60),
+      staff2: str('staff2', 60),
       material: str('material', 100),
       planned: planned ?? 0,
       done: done ?? null,

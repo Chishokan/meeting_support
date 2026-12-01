@@ -65,7 +65,8 @@ export const APP_PATHS: Record<RoleAppId, readonly string[]> = {
 /**
  * ロールに関係なく開ける URL（総合メニューの「/」も。カードはロールで絞る）。
  *   ・ログイン・ログアウト（スタッフがログインしたままの端末で、社員がログインし直せるように）
- *   ・智翔館アプリのログインを使わない画面（適性検査の受検＝受検URLのトークン、門配スタッフ＝別のログイン）
+ *   ・智翔館アプリのログインを使わない画面（適性検査の受検＝受検URLのトークン、門配スタッフ＝別のログイン、
+ *     スキマバイトの応募＝採用LINEの中で開く画面。LINE のアカウントで確かめる）
  */
 export const OPEN_PATHS: readonly string[] = [
   '/login',
@@ -77,6 +78,8 @@ export const OPEN_PATHS: readonly string[] = [
   '/api/exam',
   '/monpai-staff',
   '/api/monpai-staff',
+  '/sukima',
+  '/api/sukima',
 ];
 
 /** path が prefix と同じか、その下か（/monpai が /monpai-staff に、/event が /events に当たらないように）。 */
