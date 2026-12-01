@@ -102,8 +102,9 @@ export function NowTable({ rows, meanHead, rankHead, insideHead, prevHead }: {
 
 export type RadarSeries = { id: string; label: string; color: string; fill: string; vals: (number | null)[] }; // vals は得点率（0〜100）、RADAR_ORDER の順
 
-export function RadarMulti({ series }: { series: RadarSeries[] }) {
+export function RadarMulti({ series, keys = RADAR_ORDER }: { series: RadarSeries[]; keys?: readonly SubjectKey[] }) {
   const [hide, setHide] = useState<Record<string, boolean>>({});
+  const RADAR_ORDER = keys; // 軸（ふつうは5教科。中1・中2は国数英の3つ）。vals はこの順
   const W = 460, H = 400, cx = 230, cy = 205, R = 150;
   const pt = (i: number, v: number) => {
     const a = -Math.PI / 2 + (2 * Math.PI * i) / RADAR_ORDER.length;
@@ -140,7 +141,13 @@ export function RadarMulti({ series }: { series: RadarSeries[] }) {
 
 // ---- 教科別偏差値推移 -----------------------------------------------------------
 
-export function TrendView({ trend }: { trend: TrendRow[] }) {
+export function TrendView({ trend, order = ORDER, groups = [['k5', 'k3'], ['en', 'ma', 'ja', 'sc', 'so']], note }: {
+  trend: TrendRow[];
+  order?: StatKey[];       // 表の行（中1・中2は 3科合計・英数国）
+  groups?: StatKey[][];    // グラフ（1つのグラフに入れる項目）
+  note?: string;           // 表の下の説明（無ければ県一斉模試・本番レベル模試の説明）
+}) {
+  const ORDER = order;
   const cols = trend.filter((t) => t.current || ORDER.some((key) => t.dev[key] != null));
   return (
     <>
@@ -158,11 +165,10 @@ export function TrendView({ trend }: { trend: TrendRow[] }) {
           </tbody>
         </table>
       </div>
-      <p className="kd-note">「県」は長崎県一斉模試（業者の偏差値）。月だけの列は本番レベル模試（県一斉模試の平均点・標準偏差で換算した偏差値）。同じ年度の回を古い順に並べています。</p>
+      <p className="kd-note">{note ?? '「県」は長崎県一斉模試（業者の偏差値）。月だけの列は本番レベル模試（県一斉模試の平均点・標準偏差で換算した偏差値）。同じ年度の回を古い順に並べています。'}</p>
       <h3 className="kd-h">偏差値推移グラフ</h3>
       <div className="kd-charts">
-        <KdLines trend={cols} keys={['k5', 'k3']} />
-        <KdLines trend={cols} keys={['en', 'ma', 'ja', 'sc', 'so']} />
+        {groups.map((g) => <KdLines key={g.join()} trend={cols} keys={g} />)}
       </div>
     </>
   );

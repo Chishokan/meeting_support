@@ -56,6 +56,14 @@ const SEISEKI_NAV: NavGroup[] = [
       { href: '/moshi/settings', label: '模試の設定', desc: '回の追加・配点と分野・受験票の時間割' },
     ],
   },
+  {
+    title: '特待生選抜テスト（中1・中2）',
+    items: [
+      { href: '/moshi/junior', label: '成績入力（中1・中2）', desc: '国語・英語・数学の大問ごとの得点（中3とは別の回）', exact: true },
+      { href: '/moshi/junior/report', label: '成績表・順位表（中1・中2）', desc: '個人成績表の印刷・順位表・平均点（国英数）' },
+      { href: '/moshi/junior/interview', label: '面談（中1・中2）', desc: '面談で見せる生徒ごとの成績と推移（国英数）' },
+    ],
+  },
 ];
 
 export type SidebarApp = 'meeting' | 'seiseki';

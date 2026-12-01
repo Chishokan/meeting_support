@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   SUBJECT_KEYS, SUBJECT_NAMES, STAT_KEYS, STAT_NAMES, campusInfo, choiceKey, choiceRanks, devBins, judgeOf, judgeSourceOf, pointsOf, prevRecordFor, reportFigures,
   scoreBins, subjectMax, subjectOf, trendRows,
-  type Bin, type ExamStats, type KenitsuResult, type MoshiExam, type RowStat, type StatKey, type TrendRow,
+  type Bin, type ExamStats, type KenitsuResult, type MoshiExam, type RowStat, type StatKey, type SubjectKey, type TrendRow,
 } from '@/lib/moshi/model';
 import { schoolName } from '@/lib/moshi/schools';
 import { pastN, pastRank } from '@/lib/moshi/pastData';
@@ -298,8 +298,9 @@ export function padRows(rows: TrendRow[], min: number): (TrendRow | null)[] {
 // ---- グラフ ----------------------------------------------------------------
 
 /** 得点の分布（縦棒・高い点から）。自分の入る棒だけ濃くして「あなた」と書く。 */
-export function ScoreDist({ bins, label = '五教科の得点の分布' }: { bins: Bin[]; label?: string }) {
-  const W = 330, H = 150, left = 22, right = 4, top = 10, bottom = 44;
+export function ScoreDist({ bins, label = '五教科の得点の分布', h = 150 }: { bins: Bin[]; label?: string; h?: number }) {
+  // h：グラフの高さ（幅 330 に対して。低くするときは下の目盛りの余白も少し詰める）
+  const W = 330, H = h, left = 22, right = 4, top = 10, bottom = h < 150 ? 39 : 44;
   const maxC = Math.max(1, ...bins.map((b) => b.count));
   const step = niceStep(maxC);
   const yMax = Math.ceil(maxC / step) * step;
@@ -349,29 +350,30 @@ function niceStep(max: number): number {
 }
 
 /** 教科のバランス（レーダー）：本人の得点（青）と平均点（灰色の点線）を、各教科の満点に対する割合で。 */
-function Balance({ stats, row }: { stats: ExamStats; row: RowStat }) {
+export function Balance({ stats, row, keys = SUBJECT_KEYS }: { stats: ExamStats; row: RowStat; keys?: readonly SubjectKey[] }) {
   const figs = reportFigures(stats, row);
   return (
     <Radar
-      mine={SUBJECT_KEYS.map((k) => row.sub[k])}
-      avg={SUBJECT_KEYS.map((k) => figs.find((f) => f.key === k)?.mean ?? null)}
-      max={SUBJECT_KEYS.map((k) => subjectMax(stats.exam, k) || 100)}
+      keys={keys}
+      mine={keys.map((k) => row.sub[k])}
+      avg={keys.map((k) => figs.find((f) => f.key === k)?.mean ?? null)}
+      max={keys.map((k) => subjectMax(stats.exam, k) || 100)}
     />
   );
 }
 
-/** 5教科のレーダー（国英数社理の順）。mine・avg は得点、max は満点。avgLabel は凡例の「平均」の言い方。 */
-export function Radar({ mine: mineScores, avg: avgScores, max, avgLabel = '平均' }: {
-  mine: (number | null)[]; avg: (number | null)[]; max: number[]; avgLabel?: string;
+/** 教科のレーダー（keys の順。ふつうは国英数社理の5教科、中1・中2は国英数）。mine・avg は得点、max は満点。avgLabel は凡例の「平均」の言い方。 */
+export function Radar({ mine: mineScores, avg: avgScores, max, avgLabel = '平均', keys = SUBJECT_KEYS }: {
+  mine: (number | null)[]; avg: (number | null)[]; max: number[]; avgLabel?: string; keys?: readonly SubjectKey[];
 }) {
   const W = 330, H = 170, cx = 165, cy = 92, R = 66;
   const pt = (i: number, v: number) => {
-    const a = -Math.PI / 2 + (2 * Math.PI * i) / SUBJECT_KEYS.length;
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / keys.length;
     return [cx + R * v * Math.cos(a), cy + R * v * Math.sin(a)];
   };
   const ratio = (i: number, v: number | null) => (v == null ? 0 : Math.max(0, Math.min(1, v / (max[i] || 100))));
-  const mine = SUBJECT_KEYS.map((_, i) => pt(i, ratio(i, mineScores[i])));
-  const avg = SUBJECT_KEYS.map((_, i) => pt(i, ratio(i, avgScores[i])));
+  const mine = keys.map((_, i) => pt(i, ratio(i, mineScores[i])));
+  const avg = keys.map((_, i) => pt(i, ratio(i, avgScores[i])));
   const poly = (ps: number[][]) => ps.map((p) => p.join(',')).join(' ');
   return (
     <svg className="rs-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="教科のバランス">
@@ -383,18 +385,18 @@ export function Radar({ mine: mineScores, avg: avgScores, max, avgLabel = '平�
         <text x={86} y={13}>あなたの得点</text>
       </g>
       {[0.2, 0.4, 0.6, 0.8, 1].map((t) => (
-        <polygon key={t} points={poly(SUBJECT_KEYS.map((_, i) => pt(i, t)))} className="rs-gl rs-radar-ring" />
+        <polygon key={t} points={poly(keys.map((_, i) => pt(i, t)))} className="rs-gl rs-radar-ring" />
       ))}
-      {SUBJECT_KEYS.map((_, i) => { const [x, y] = pt(i, 1); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} className="rs-gl" />; })}
+      {keys.map((_, i) => { const [x, y] = pt(i, 1); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} className="rs-gl" />; })}
       {[20, 40, 60, 80].map((t) => <text key={t} x={cx + 2} y={cy - (R * t) / 100 + 3} className="rs-ax">{t}</text>)}
       <polygon points={poly(avg)} className="rs-radar-avg" />
       <polygon points={poly(mine)} className="rs-radar-mine" />
-      {SUBJECT_KEYS.map((k, i) => (
+      {keys.map((k, i) => (
         <circle key={k} cx={mine[i][0]} cy={mine[i][1]} r={2.6} className="rs-radar-dot">
           <title>{`${SUBJECT_NAMES[k]}：${mineScores[i] ?? '未受験'}点（${avgLabel} ${f1(avgScores[i])}点）`}</title>
         </circle>
       ))}
-      {SUBJECT_KEYS.map((k, i) => {
+      {keys.map((k, i) => {
         const [x, y] = pt(i, 1.17);
         return <text key={k} x={x} y={y + 3} className="rs-ax-label" textAnchor={Math.abs(x - cx) < 4 ? 'middle' : x > cx ? 'start' : 'end'}>{SUBJECT_NAMES[k]}</text>;
       })}
@@ -424,9 +426,11 @@ function Mark({ kind, x, y, color }: { kind: (typeof SERIES)[number]['mark']; x:
 }
 
 /** 偏差値の推移（その年度の回ごと）。教科ごとに色と印の形を変え、右に凡例を置く。 */
-export function TrendLines({ trend }: { trend: TrendRow[] }) {
+export function TrendLines({ trend, keys }: { trend: TrendRow[]; keys?: readonly StatKey[] }) {
   const W = 300, H = 160, left = 26, right = 64, top = 10, bottom = 22;
-  const vals = trend.flatMap((t) => SERIES.map((s) => t.dev[s.key])).filter((v): v is number => v != null);
+  // keys を渡すとその列だけ（中1・中2は国英数と3教科。3教科は5教科と同じ濃い色・星印）
+  const series = keys ? keys.map((k) => SERIES.find((x) => x.key === k) ?? (k === 'k3' ? { ...SERIES[SERIES.length - 1], key: 'k3' as StatKey } : null)).filter((x): x is (typeof SERIES)[number] => !!x) : SERIES;
+  const vals = trend.flatMap((t) => series.map((s) => t.dev[s.key])).filter((v): v is number => v != null);
   const lo = Math.min(30, Math.floor(Math.min(...vals, 50) / 10) * 10);
   const hi = Math.max(70, Math.ceil(Math.max(...vals, 50) / 10) * 10);
   const n = Math.max(1, trend.length);
@@ -443,11 +447,11 @@ export function TrendLines({ trend }: { trend: TrendRow[] }) {
         </g>
       ))}
       {trend.map((t, i) => <text key={t.key} x={x(i)} y={H - 6} className="rs-ax" textAnchor="middle">{trendLabel(t)}</text>)}
-      {SERIES.map((s) => {
+      {series.map((s) => {
         const pts = trend.map((t, i) => (t.dev[s.key] == null ? null : [x(i), y(t.dev[s.key] as number)])).filter((p): p is number[] => !!p);
         return (
           <g key={s.key}>
-            {pts.length > 1 && <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke={s.color} strokeWidth={s.key === 'k5' ? 2.2 : 1.6} strokeLinejoin="round" strokeLinecap="round" />}
+            {pts.length > 1 && <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke={s.color} strokeWidth={s.key === 'k5' || s.key === 'k3' ? 2.2 : 1.6} strokeLinejoin="round" strokeLinecap="round" />}
             {trend.map((t, i) => t.dev[s.key] == null ? null : (
               <g key={t.key}>
                 <Mark kind={s.mark} x={x(i)} y={y(t.dev[s.key] as number)} color={s.color} />
@@ -457,10 +461,10 @@ export function TrendLines({ trend }: { trend: TrendRow[] }) {
           </g>
         );
       })}
-      {SERIES.map((s, i) => (
+      {series.map((s, i) => (
         <g key={s.key} className="rs-legend-svg">
           <Mark kind={s.mark} x={W - right + 12} y={top + 6 + i * 14} color={s.color} />
-          <text x={W - right + 20} y={top + 9 + i * 14}>{s.key === 'k5' ? '5教科' : STAT_NAMES[s.key]}</text>
+          <text x={W - right + 20} y={top + 9 + i * 14}>{s.key === 'k5' ? '5教科' : s.key === 'k3' ? '3教科' : STAT_NAMES[s.key]}</text>
         </g>
       ))}
     </svg>
@@ -468,7 +472,7 @@ export function TrendLines({ trend }: { trend: TrendRow[] }) {
 }
 
 /** 偏差値の分布（横棒・上が高い偏差値）。自分の入る棒だけ濃くする。 */
-export function DevDist({ bins }: { bins: Bin[] }) {
+export function DevDist({ bins, label = '五教科の偏差値の分布' }: { bins: Bin[]; label?: string }) {
   const W = 300, rowH = 9, left = 44, right = 30, top = 4, bottom = 16;
   const H = top + rowH * bins.length + bottom;
   const maxC = Math.max(1, ...bins.map((b) => b.count));
@@ -478,7 +482,7 @@ export function DevDist({ bins }: { bins: Bin[] }) {
   const ticks: number[] = [];
   for (let t = 0; t <= xMax; t += step) ticks.push(t);
   return (
-    <svg className="rs-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="五教科の偏差値の分布">
+    <svg className="rs-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
       {ticks.map((t) => (
         <g key={t}>
           <line x1={x(t)} x2={x(t)} y1={top} y2={top + rowH * bins.length} className="rs-gl" />

@@ -9,8 +9,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CAMPUS_NAMES, DEFAULT_JUDGE_OPTIONS, MAX_JUDGES, MAX_QUESTIONS, MAX_SCHEDULE_ROWS, STAT_KEYS, STAT_NAMES, SUBJECT_KEYS, SUBJECT_NAMES,
-  campusInfo, choiceKey, cloneOutside, examMax, jpDate, newExamDraft, normalizeChoice, parseRule, ruleMax, subjectMax,
+  CAMPUS_NAMES, DEFAULT_JUDGE_OPTIONS, JUNIOR_GRADES, JUNIOR_KEYS, MAX_JUDGES, MAX_QUESTIONS, MAX_SCHEDULE_ROWS, STAT_KEYS, STAT_NAMES, SUBJECT_KEYS, SUBJECT_NAMES,
+  campusInfo, choiceKey, isJuniorGrade, cloneOutside, examKeys, examMax, jpDate, newExamDraft, normalizeChoice, parseRule, ruleMax, subjectMax,
   type JudgeLine, type MoshiExam, type StatKey, type SubjectKey,
 } from '@/lib/moshi/model';
 import { SCHOOLS, schoolName, toKenCode } from '@/lib/moshi/schools';
@@ -255,7 +255,7 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
           <button type="button" className={`ms-exam-item new${selected === 'new' ? ' on' : ''}`} onClick={() => open('new')}>＋ 新しい回を作る</button>
           {exams.map((e) => (
             <button key={e.id} type="button" className={`ms-exam-item${selected === e.id ? ' on' : ''}`} onClick={() => open(e.id)}>
-              <b>{e.name}</b>
+              <b>{e.name}{isJuniorGrade(e.grade) && <span className="ms-grade-tag">{e.grade}</span>}</b>
               <small>{e.date ? jpDate(e.date) : '実施日 未定'}・成績 {counts.get(e.id) ?? 0}人</small>
             </button>
           ))}
@@ -283,7 +283,9 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
               </label>
               <label className="ms-field">
                 <span>学年</span>
-                <input value={draft.grade} maxLength={10} onChange={(e) => setDraft({ ...draft, grade: e.target.value })} />
+                <select value={draft.grade} onChange={(e) => setDraft({ ...draft, grade: e.target.value })}>
+                  {['中3', ...JUNIOR_GRADES, ...(['中3', ...JUNIOR_GRADES].includes(draft.grade) ? [] : [draft.grade])].map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
               </label>
               <label className="ms-field">
                 <span>実施日</span>
@@ -292,9 +294,9 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
             </div>
 
             <h2 className="ms-h2">配点と出題分野 <small>合計 {total}点</small></h2>
-            <p className="ms-fine">大問ごとに配点と分野を入れます。分野は成績表の「大問別の得点」と面談の「得意・伸ばしたい分野」に出ます。</p>
+            <p className="ms-fine">大問ごとに配点と分野を入れます。分野は成績表の「大問別の得点」と面談の「得意・伸ばしたい分野」に出ます。{isJuniorGrade(draft.grade) && '中1・中2の回は国語・英語・数学の3教科です（社会・理科はありません）。'}</p>
             <div className="ms-subj-grid">
-              {draft.subjects.map((s) => {
+              {draft.subjects.filter((s) => !isJuniorGrade(draft.grade) || JUNIOR_KEYS.includes(s.key)).map((s) => {
                 const sum = s.questions.reduce((a, q) => a + (Number(q.max) || 0), 0);
                 return (
                   <section key={s.key} className="ms-subj-card">
@@ -401,7 +403,7 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
                     <table className="ms-qtable ms-past-table">
                       <thead><tr><th>教科</th><th>この回の大問の配点</th><th>実施データの設問（配点・平均）</th><th>平均・分布に足す点</th><th>資料の使い方</th></tr></thead>
                       <tbody>
-                        {SUBJECT_KEYS.map((k) => {
+                        {SUBJECT_KEYS.filter((k) => !isJuniorGrade(draft.grade) || JUNIOR_KEYS.includes(k)).map((k) => {
                           const mine = draft.subjects.find((s) => s.key === k)?.questions.map((q) => q.max) ?? [];
                           const ok = matchPastQuestions(mine, p.questions[k]) != null;
                           const linkedHere = linkedPast?.id === p.id;
@@ -559,7 +561,7 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
               {msg && <span className="ms-msg">{msg}</span>}
             </div>
             {current && (
-              <p className="ms-fine">5教科 {examMax(current)}点満点（{SUBJECT_KEYS.map((k) => `${SUBJECT_NAMES[k]}${subjectMax(current, k)}`).join('・')}）。最後に直した人：{current.updatedBy || '—'}（{current.updatedAt || '—'}）</p>
+              <p className="ms-fine">{examKeys(current).length}教科 {examMax(current)}点満点（{examKeys(current).map((k) => `${SUBJECT_NAMES[k]}${subjectMax(current, k)}`).join('・')}）。最後に直した人：{current.updatedBy || '—'}（{current.updatedAt || '—'}）</p>
             )}
           </div>
         )}

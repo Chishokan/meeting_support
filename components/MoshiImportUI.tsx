@@ -15,7 +15,7 @@ import {
   nameKey,
   type KenRosterRow, type KenScoresResult, type KenitsuResult, type MoshiExam, type MoshiResult,
 } from '@/lib/moshi/model';
-import { ExamCampusBar, NO_KEN, PageHead, StateNote, newId, readCsvFile, reasonText, useExamCampus, useMoshiData } from './MoshiShared';
+import { ExamCampusBar, NO_KEN, PageHead, StateNote, newId, readCsvFile, reasonText, useExamCampus, useMoshiData, EMPTY_EXAMS, seniorExams } from './MoshiShared';
 
 /** CSV ファイルを文字にする（UTF-8 で読めなければ Shift_JIS。県一斉模試の集計結果は Shift_JIS）。 */
 function countBy<T>(items: T[], key: (x: T) => string): Record<string, number> {
@@ -30,7 +30,9 @@ function byCampusText(m: Record<string, number>): string {
 
 export default function MoshiImportUI({ name }: { name: string }) {
   const { state, reload, setResults } = useMoshiData();
-  const exams = state.status === 'ready' ? state.exams : [];
+  // 中3の回だけ（中1・中2の回は /moshi/junior）
+  const allExams = state.status === 'ready' ? state.exams : EMPTY_EXAMS;
+  const exams = useMemo(() => seniorExams(allExams), [allExams]);
   const results = state.status === 'ready' ? state.results : [];
   const kenitsu = state.status === 'ready' ? state.kenitsu : NO_KEN;
   const kenList = useMemo(() => kenExams(kenitsu), [kenitsu]);
