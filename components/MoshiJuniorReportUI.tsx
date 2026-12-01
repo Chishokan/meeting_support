@@ -1,6 +1,6 @@
 'use client';
 
-// 成績管理：中1・中2の本番レベル模試の成績表（/moshi/junior/report）と順位表（/moshi/junior/rank）。左のメニューも中3とは分けてある。
+// 成績管理：中1・中2の特待生選抜テストの成績表（/moshi/junior/report）と順位表（/moshi/junior/rank）。左のメニューも中3とは分けてある。
 // 学年（中1／中2）を選んで、その学年の回だけを出す（中3の成績表・順位表（/moshi/report）には中1・中2の回は出ない）。
 //   成績表：生徒を選んで、1人1枚（A4 横）で印刷する（components/MoshiJuniorSheet.tsx。志望校判定は無し）
 //   順位表：3教科合計の高い順。［得点（平均点）］と［偏差値］の切り替え・印刷・CSV。平均点のタブもある（中3と同じ部品。MoshiReportUI.tsx）
@@ -9,7 +9,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { computeStats } from '@/lib/moshi/model';
-import { JuniorReportSheet, dev3List } from './MoshiJuniorSheet';
+import { JuniorReportSheet, dev3List, seniorRates } from './MoshiJuniorSheet';
 import { AvgTab, CardsTab, RankTab } from './MoshiReportUI';
 import { EMPTY_EXAMS, ExamCampusBar, GradeSeg, NO_KEN, PageHead, StateNote, useExamCampus, useJuniorGrade, useMoshiData } from './MoshiShared';
 
@@ -17,11 +17,11 @@ type Page = 'report' | 'rank';
 
 const HEAD: Record<Page, { title: string; desc: string }> = {
   report: {
-    title: '本番レベル模試（中1・中2）｜成績表',
+    title: '特待生選抜テスト（中1・中2）｜成績表',
     desc: '中1・中2の個人成績表（国語・英語・数学と3教科）を、1人1枚（A4・横）で画面で見て印刷します。',
   },
   rank: {
-    title: '本番レベル模試（中1・中2）｜順位表',
+    title: '特待生選抜テスト（中1・中2）｜順位表',
     desc: '中1・中2の順位表（3教科合計の高い順）と平均点を、画面で見て印刷やCSVで出します。',
   },
 };
@@ -36,6 +36,8 @@ export default function MoshiJuniorReportUI({ name, page }: { name: string; page
   const statsList = useMemo(() => exams.map((e) => computeStats(e, results)), [exams, results]);
   const stats = statsList.find((s) => s.exam.id === examId) ?? null;
   const devs3 = useMemo(() => (stats && page === 'report' ? dev3List(stats) : []), [stats, page]);
+  // 問題が資料と違う教科（数学）の設問別の県平均は、中3の同じ問題の回の正解率（中3の成績表と同じ）
+  const refRates = useMemo(() => (exam && page === 'report' ? seniorRates(exam, allExams, results) : undefined), [exam, allExams, results, page]);
   const [tab, setTab] = useState<'rank' | 'avg'>('rank');
   const head = <PageHead title={HEAD[page].title} desc={HEAD[page].desc} name={name} />;
   const gradeBar = (
@@ -55,7 +57,7 @@ export default function MoshiJuniorReportUI({ name, page }: { name: string; page
         <div className="ms-body">
           {gradeBar}
           <div className="ms-note">
-            <p>{grade}の本番レベル模試の回がまだありません。</p>
+            <p>{grade}の特待生選抜テストの回がまだありません。</p>
             <p><Link href="/moshi/junior">成績入力（中1・中2）</Link>で{grade}の回を作って、得点を入れてください。</p>
           </div>
         </div>
@@ -83,7 +85,7 @@ export default function MoshiJuniorReportUI({ name, page }: { name: string; page
         ) : (
           <CardsTab
             stats={stats} statsList={statsList} campus={campus} kenitsu={NO_KEN}
-            sheet={(row) => <JuniorReportSheet stats={stats} statsList={statsList} row={row} devs3={devs3} />}
+            sheet={(row) => <JuniorReportSheet stats={stats} statsList={statsList} row={row} devs3={devs3} refRates={refRates} />}
           />
         )}
       </div>

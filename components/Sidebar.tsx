@@ -57,11 +57,12 @@ const SEISEKI_NAV: NavGroup[] = [
     ],
   },
   {
-    title: '本番レベル模試（中1・中2）',
+    title: '特待生選抜テスト（中1・中2）',
     items: [
       { href: '/moshi/junior', label: '成績入力（中1・中2）', desc: '国語・英語・数学の大問ごとの得点（中3とは別の回）', exact: true },
       { href: '/moshi/junior/report', label: '成績表（中1・中2）', desc: '個人成績表の印刷（国英数と3教科・1人1枚）' },
       { href: '/moshi/junior/rank', label: '順位表（中1・中2）', desc: '3教科合計の順位表（得点・偏差値）と平均点' },
+      { href: '/moshi/junior/interview', label: '面談（中1・中2）', desc: '面談で見せる生徒ごとの成績と推移（国英数）' },
     ],
   },
 ];

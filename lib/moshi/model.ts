@@ -73,11 +73,19 @@ export type ExamSubject = { key: SubjectKey; questions: Question[] };
 export type ScheduleRow = { label: string; time: string };
 
 // 成績表の列（5教科・三教科（国英数）・五教科）
-// 中1・中2の本番レベル模試は国語・英語・数学の3教科。中3とは別の回（学年が中1・中2）にして、成績が混ざらないようにする。
+// 中1・中2は「特待生選抜テスト」（中3の本番レベル模試と同じ問題の国語・英語・数学の3教科）。中3とは別の回（学年が中1・中2）にして、成績が混ざらないようにする。
 // 回の社会・理科の大問は空（examKeys に入らない）。大問・配点・過去の実施データ（偏差値の基準）は中3の回から写す（juniorExamDraft）。
 export const JUNIOR_GRADES = ['中1', '中2'] as const;
 export function isJuniorGrade(grade: string | null | undefined): boolean {
   return (JUNIOR_GRADES as readonly string[]).includes(String(grade ?? ''));
+}
+
+/** 中1・中2のテストの名前。 */
+export const JUNIOR_TEST_NAME = '特待生選抜テスト';
+
+/** 中1・中2の回の名前：「本番レベル模試」を「特待生選抜テスト」に読み替える（例「2026 本番レベル模試 11月（中1）」→「2026 特待生選抜テスト 11月（中1）」）。 */
+export function juniorTestName(name: string): string {
+  return String(name ?? '').replace(/本番レベル模試/g, JUNIOR_TEST_NAME);
 }
 
 export const STAT_KEYS = ['ja', 'en', 'ma', 'so', 'sc', 'k3', 'k5'] as const;
@@ -281,7 +289,7 @@ export function examKeys(exam: Pick<MoshiExam, 'subjects'>): SubjectKey[] {
 export function juniorExamDraft(base: MoshiExam, grade: string) {
   const keep = (label: string) => !/社会|理科/.test(label);
   return {
-    name: `${base.name.replace(/[（(]?中[123][）)]?$/, '').trim()}（${grade}）`.slice(0, 60),
+    name: juniorTestName(`${base.name.replace(/[（(]?中[123][）)]?$/, '').trim()}（${grade}）`).slice(0, 60),
     grade,
     date: base.date,
     subjects: SUBJECT_KEYS.map((k) => ({ key: k, questions: JUNIOR_KEYS.includes(k) ? subjectOf(base, k).questions.map((q) => ({ ...q })) : [] })),
@@ -293,6 +301,20 @@ export function juniorExamDraft(base: MoshiExam, grade: string) {
     judges: [] as JudgeLine[],
     judgeOptions: { ...base.judgeOptions },
   };
+}
+
+/**
+ * 中1・中2の回のもとになった中3の回（国語・英語・数学の大問の配点がそろう中3の回。同じ実施日を先に、無ければ実施日の近い回）。
+ * 問題が資料と違う教科（数学）の設問別の正解率を、中3と同じ（中3の塾内の正解率）にするのに使う。無ければ null。
+ */
+export function seniorBaseFor(exam: MoshiExam, exams: MoshiExam[]): MoshiExam | null {
+  const keys = examKeys(exam);
+  if (!keys.length) return null;
+  const maxes = (e: MoshiExam, k: SubjectKey) => subjectOf(e, k).questions.map((q) => q.max).join(',');
+  const cands = exams.filter((e) => e.id !== exam.id && !isJuniorGrade(e.grade) && keys.every((k) => maxes(e, k) === maxes(exam, k)));
+  const day = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? Date.parse(d) : NaN);
+  const gap = (e: MoshiExam) => { const g = Math.abs(day(e.date) - day(exam.date)); return Number.isFinite(g) ? g : Infinity; };
+  return [...cands].sort((a, b) => gap(a) - gap(b))[0] ?? null;
 }
 
 export function subjectMax(exam: MoshiExam, key: SubjectKey): number {
