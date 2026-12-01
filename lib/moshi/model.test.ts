@@ -1119,7 +1119,9 @@ test('中1・中2の成績表：推移・前回は同じ学年の回だけ。三
 
 test('中1・中2は「特待生選抜テスト」。もとにした中3の回（大問の配点がそろう回）を見つける', () => {
   assert.equal(juniorTestName('2026 本番レベル模試 11月（中1）'), '2026 特待生選抜テスト 11月（中1）');
-  assert.equal(juniorTestName('1122中１２特待選抜テスト'), '1122中１２特待選抜テスト');
+  assert.equal(juniorTestName('1122中１２特待選抜テスト'), '1122中１２特待生選抜テスト');
+  assert.equal(juniorTestName('2026 特待生選抜テスト 11月（中2）'), '2026 特待生選抜テスト 11月（中2）');
+  assert.equal(juniorTestName('11月 中1'), '11月 中1');
   const jsub = DEFAULT_SUBJECTS.map((s) => (['so', 'sc'].includes(s.key) ? { ...s, questions: [] } : s));
   const j = exam({ id: 'j1', grade: '中1', date: '2026-11-22', subjects: jsub });
   const s11 = exam({ id: 's11', date: '2026-11-22' });

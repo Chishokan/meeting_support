@@ -83,9 +83,12 @@ export function isJuniorGrade(grade: string | null | undefined): boolean {
 /** 中1・中2のテストの名前。 */
 export const JUNIOR_TEST_NAME = '特待生選抜テスト';
 
-/** 中1・中2の回の名前：「本番レベル模試」を「特待生選抜テスト」に読み替える（例「2026 本番レベル模試 11月（中1）」→「2026 特待生選抜テスト 11月（中1）」）。 */
+/**
+ * 中1・中2の回の名前：「本番レベル模試」「特待選抜テスト」を「特待生選抜テスト」に読み替える
+ * （例「2026 本番レベル模試 11月（中1）」→「2026 特待生選抜テスト 11月（中1）」、「1122中１２特待選抜テスト」→「1122中１２特待生選抜テスト」）。
+ */
 export function juniorTestName(name: string): string {
-  return String(name ?? '').replace(/本番レベル模試/g, JUNIOR_TEST_NAME);
+  return String(name ?? '').replace(/本番レベル模試|特待選抜テスト/g, JUNIOR_TEST_NAME);
 }
 
 export const STAT_KEYS = ['ja', 'en', 'ma', 'so', 'sc', 'k3', 'k5'] as const;
