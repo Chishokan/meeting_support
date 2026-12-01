@@ -6,7 +6,7 @@ import {
   choiceRanks, cleanExam, cleanResult, computeStats, DEFAULT_JUDGE_OPTIONS, DEFAULT_SUBJECTS, devBins, judgeOf, parseRule, reportFigures, ruleMax,
   scoreBins, trendRows, yearExams, emptyOutside, emptyScores, examMax, fitScores, historyOf,
   campusOfVenue, cleanKenItem, devBinsOf, kenFitOf, kenFits, kenJudgeDetail, kenSchoolGroup, kenFirstChoiceMean, kenHistory, kenPoints, prevRecordFor, studentHistory, honbanFirstChoiceMean, pointsOf, kenChoiceRank, kenExamRef, kenNames, kenStatsOf, scoreBinsOf, kenExams, kenGuessFromFileName, kenIdMap, kenRoster, kenScores, kenTable, parseCsv, inputSheetRows, jpDate, nextExamNo, normalizeChoice, normalizeExamNo, normalizeName, parsePaste, parseScore, planPaste, rankedRows, scoresFromCell,
-  scoresToCell, subjectMax, parseInputSheetCsv, toCsv, SUBJECT_KEYS, judgeLineFor, judgeSourceOf,
+  scoresToCell, subjectMax, parseInputSheetCsv, toCsv, SUBJECT_KEYS, judgeLineFor, judgeSourceOf, examKeys, isJuniorGrade, juniorExamDraft,
   type MoshiExam, type MoshiResult, type Scores,
 } from './model.ts';
 import { REFERENCES, TO_REF, refJudgeLines, refSchoolByCode, refSchoolFor, referenceForDate, referenceUpTo } from './reference.ts';
@@ -993,4 +993,88 @@ test('志望校の判定基準：回の判定基準に無い学校は、参考�
   const j = judgeOf(st, st.rows[0], '588-27');
   assert.ok(j.line && j.score != null && j.lines && j.grade);
   assert.equal(j.max, 600);
+});
+
+test('中1・中2の回：国語・英語・数学の3教科。中3の回をもとに作り、合計・順位は3教科で出す', () => {
+  assert.equal(isJuniorGrade('中1'), true);
+  assert.equal(isJuniorGrade('中2'), true);
+  assert.equal(isJuniorGrade('中3'), false);
+  assert.equal(isJuniorGrade(''), false);
+  // 中3の回（過去の実施データ・数学＋9点を結んである）をもとに中1の回を作る
+  const base = exam({ name: '2026 本番レベル模試 11月', date: '2026-11-22', schedule: [{ label: '受付', time: '8:40' }, { label: '国語', time: '9:00' }, { label: '社会', time: '13:00' }, { label: '理科', time: '14:05' }], outside: { source: 'x', n: 793, mean: { ja: 55.4, ma: 45.3 }, sd: { ja: 18.2, ma: 15 }, ref: 'shuki-2023-10', shift: { ma: 9 } }, judges: [{ code: '518-01', ref: '', refName: '', rule: '', bDev: 50, bScore: 300, capacity: null }] });
+  const d = juniorExamDraft(base, '中1');
+  assert.equal(d.name, '2026 本番レベル模試 11月（中1）');
+  assert.equal(d.grade, '中1');
+  assert.equal(d.date, '2026-11-22');
+  assert.deepEqual(d.schedule.map((x) => x.label), ['受付', '国語']);
+  assert.deepEqual(d.judges, []);
+  assert.equal(d.outside.ref, 'shuki-2023-10');
+  assert.deepEqual(d.outside.shift, { ma: 9 });
+  assert.equal(juniorExamDraft({ ...base, name: 'x（中1）' }, '中2').name, 'x（中2）');
+  // 保存のときは社会・理科の大問を空にする（送られてきても入れない）
+  const c = cleanExam({ ...d, subjects: DEFAULT_SUBJECTS });
+  assert.ok(c.ok);
+  if (!c.ok) return;
+  assert.deepEqual(c.value.subjects.map((s) => s.questions.length), [4, 4, 5, 0, 0]);
+  const g2 = cleanExam({ ...d, grade: '中学２年' });
+  assert.ok(g2.ok && g2.value.grade === '中2');
+  // 中3は今までどおり5教科がそろっていないと保存できない
+  assert.deepEqual(cleanExam({ name: 'x', grade: '中3', subjects: DEFAULT_SUBJECTS.map((s) => (s.key === 'so' ? { ...s, questions: [] } : s)) }), { ok: false, reason: 'bad_questions', detail: '社会' });
+  const j = exam({ ...c.value, id: 'exam-j1' });
+  assert.deepEqual(examKeys(j), ['ja', 'en', 'ma']);
+  assert.equal(examMax(j), 300);
+  // 集計：3教科そろえば合計・順位が出る（社会・理科が無くても）
+  const rows = [
+    res({ examId: j.id, s: { ja: [31, 17, 34, 18], en: [27, 30, 11, 32], ma: [30, 15, 15, 16, 24] } }, j),
+    res({ examId: j.id, s: { ja: [10, 5, 10, 5], en: [10, 10, 5, 10], ma: [10, 5, 5, 5, 5] } }, j),
+    res({ examId: j.id, s: { ja: [10, 5, 10, 5] } }, j),
+  ];
+  const st = computeStats(j, rows);
+  assert.equal(st.complete, 2);
+  assert.equal(st.entered, 3);
+  const top = st.rows.find((x) => x.r.id === rows[0].id)!;
+  assert.equal(top.total, 300);
+  assert.equal(top.rank, 1);
+  assert.equal(top.total3, 300);
+  // 入力シートの CSV は国英数の列だけ。書き出したものをそのまま取り込める
+  const sheet = inputSheetRows(j, rows, (v) => v);
+  assert.ok(!sheet[0].some((h) => String(h).startsWith('社会') || String(h).startsWith('理科')));
+  assert.equal(sheet[0][sheet[0].length - 1], '合計');
+  assert.equal(sheet[1][sheet[1].length - 1], 300);
+  const back = parseInputSheetCsv(toCsv(sheet), j, '日宇校');
+  assert.equal(back.rows.length, 3);
+  assert.deepEqual(back.rows[0].scores?.ma, [30, 15, 15, 16, 24]);
+  assert.deepEqual(back.rows[0].scores?.so, []);
+  assert.equal(back.warnings.length, 0);
+});
+
+test('入力シートの CSV：氏名の無い「成績だけ」の CSV と、全校舎まとめての取り込み', () => {
+  const j = exam({ id: 'exam-j2', grade: '中1', subjects: DEFAULT_SUBJECTS.map((s) => (['so', 'sc'].includes(s.key) ? { ...s, questions: [] } : s)) });
+  // 名簿だけ（校舎・受験番号・氏名）
+  const roster = '\uFEFF校舎,受験番号,氏名\r\n日野校,0301,山田　太郎\r\n日野校,0302,佐藤　花子\r\n駅前校,0301,鈴木　一郎\r\n';
+  const r1 = parseInputSheetCsv(roster, j, '日野校');
+  assert.equal(r1.rows.length, 2);
+  assert.deepEqual(r1.otherCampuses, { 駅前校: 1 });
+  const all = parseInputSheetCsv(roster, j, '日野校', undefined, { allCampuses: true });
+  assert.equal(all.rows.length, 3);
+  assert.deepEqual(all.rows.map((x) => `${x.campus}|${x.examNo}|${x.name}`), ['日野校|0301|山田　太郎', '日野校|0302|佐藤　花子', '駅前校|0301|鈴木　一郎']);
+  assert.equal(all.otherCampuses, undefined);
+  assert.equal(all.warnings.length, 0);
+  // 成績だけ（氏名の列なし）：受験番号で当てる。空欄の英語は空欄のまま
+  const scores = '\uFEFF校舎,受験番号,国語1,国語2,国語3,国語4,英語1,英語2,英語3,英語4,数学1,数学2,数学3,数学4,数学5\r\n'
+    + '日野校,0301,20,10,25,12,20,20,8,25,25,10,10,12,20\r\n駅前校,0301,10,5,10,5,,,,,10,5,5,5,5\r\n日野校,,1,1,1,1,1,1,1,1,1,1,1,1,1\r\n';
+  const s1 = parseInputSheetCsv(scores, j, '日野校', undefined, { allCampuses: true });
+  assert.equal(s1.rows.length, 2);
+  assert.deepEqual(s1.rows[0].scores?.ja, [20, 10, 25, 12]);
+  assert.deepEqual(s1.rows[1].scores?.en, [null, null, null, null]);
+  assert.equal(s1.rows[1].campus, '駅前校');
+  assert.ok(s1.warnings.some((w) => /氏名も受験番号も無い/.test(w)));
+  // 名簿に当てる：校舎ごとに、受験番号で更新になる
+  const cur = [res({ examId: j.id, campus: '日野校', examNo: '0301', name: '山田　太郎' }, j), res({ examId: j.id, campus: '駅前校', examNo: '0301', name: '鈴木　一郎' }, j)];
+  for (const c of ['日野校', '駅前校']) {
+    const p = planPaste(s1.rows.filter((x) => x.campus === c), cur.filter((x) => x.campus === c));
+    assert.equal(p.update.length, 1);
+    assert.equal(p.add.length, 0);
+    assert.equal(p.update[0].target.campus, c);
+  }
 });

@@ -5,14 +5,16 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { byExamNo, campusInfo, jpDate, venueOf, type MoshiExam, type MoshiResult } from '@/lib/moshi/model';
-import { ExamCampusBar, PageHead, StateNote, printPortrait, useExamCampus, useMoshiData } from './MoshiShared';
+import { ExamCampusBar, PageHead, StateNote, printPortrait, useExamCampus, useMoshiData, EMPTY_EXAMS, seniorExams } from './MoshiShared';
 
 type Layout = 2 | 4;
 const LAYOUT_KEY = 'moshi.ticketLayout';
 
 export default function MoshiTicketUI({ name }: { name: string }) {
   const { state, reload } = useMoshiData();
-  const exams = state.status === 'ready' ? state.exams : [];
+  // 中3の回だけ（中1・中2の回は /moshi/junior）
+  const allExams = state.status === 'ready' ? state.exams : EMPTY_EXAMS;
+  const exams = useMemo(() => seniorExams(allExams), [allExams]);
   const results = state.status === 'ready' ? state.results : [];
   const { exam, examId, campus, pickExam, pickCampus } = useExamCampus(exams, { allowAll: true, withData: results });
   const [layout, setLayout] = useState<Layout>(4);

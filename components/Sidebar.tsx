@@ -56,6 +56,12 @@ const SEISEKI_NAV: NavGroup[] = [
       { href: '/moshi/settings', label: '模試の設定', desc: '回の追加・配点と分野・受験票の時間割' },
     ],
   },
+  {
+    title: '本番レベル模試（中1・中2）',
+    items: [
+      { href: '/moshi/junior', label: '成績入力（中1・中2）', desc: '国語・英語・数学の大問ごとの得点（中3とは別の回）' },
+    ],
+  },
 ];
 
 export type SidebarApp = 'meeting' | 'seiseki';

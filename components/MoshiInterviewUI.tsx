@@ -14,7 +14,7 @@ import {
 } from '@/lib/moshi/model';
 import {
   ExamCampusBar, KindSwitch, PageHead, StateNote, fmt1, hasHonbanScores, printLandscape,
-  NO_KEN, useExamCampus, useKind, useMoshiData,
+  NO_KEN, useExamCampus, useKind, useMoshiData, EMPTY_EXAMS, seniorExams
 } from './MoshiShared';
 import { ReportSheet } from './MoshiReportSheet';
 import { KenInterviewView } from './MoshiKenUI';
@@ -22,7 +22,9 @@ import { HonbanDetail } from './MoshiHonbanDetail';
 
 export default function MoshiInterviewUI({ name }: { name: string }) {
   const { state, reload } = useMoshiData();
-  const exams = state.status === 'ready' ? state.exams : [];
+  // 中3の回だけ（中1・中2の回は /moshi/junior）
+  const allExams = state.status === 'ready' ? state.exams : EMPTY_EXAMS;
+  const exams = useMemo(() => seniorExams(allExams), [allExams]);
   const results = state.status === 'ready' ? state.results : [];
   const kenitsu = state.status === 'ready' ? state.kenitsu : NO_KEN;
   const { exam, examId, campus, pickExam, pickCampus } = useExamCampus(exams, { allowAll: true, withData: results });
