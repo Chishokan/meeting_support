@@ -202,7 +202,7 @@ export function JuniorReportSheet({ stats, statsList, row, devs3 }: {
 
       {/* ---- 下の段・中：県全体の得点の分布 ---- */}
       <section className="rs-col">
-        <div className="rs-pill rs-pill-orange rs-jr-pill">県全体の得点の分布{past && <small className="rs-pill-note">{pastWhen(past)}実施・中3 {pastN(past, 'k3')}人</small>}</div>
+        <div className="rs-pill rs-pill-orange rs-jr-pill">県全体の得点の分布</div>
         {dists.map((d) => (
           <figure key={d.k} className="rs-jd">
             <figcaption>
