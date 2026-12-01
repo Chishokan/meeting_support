@@ -6,7 +6,7 @@ import {
   choiceRanks, cleanExam, cleanResult, computeStats, DEFAULT_JUDGE_OPTIONS, DEFAULT_SUBJECTS, devBins, judgeOf, parseRule, reportFigures, ruleMax,
   scoreBins, trendRows, yearExams, emptyOutside, emptyScores, examMax, fitScores, historyOf,
   campusOfVenue, cleanKenItem, devBinsOf, kenFitOf, kenFits, kenJudgeDetail, kenSchoolGroup, kenFirstChoiceMean, kenHistory, kenPoints, prevRecordFor, studentHistory, honbanFirstChoiceMean, pointsOf, kenChoiceRank, kenExamRef, kenNames, kenStatsOf, scoreBinsOf, kenExams, kenGuessFromFileName, kenIdMap, kenRoster, kenScores, kenTable, parseCsv, inputSheetRows, jpDate, nextExamNo, normalizeChoice, normalizeExamNo, normalizeName, parsePaste, parseScore, planPaste, rankedRows, scoresFromCell,
-  scoresToCell, subjectMax, parseInputSheetCsv, toCsv, SUBJECT_KEYS, judgeLineFor, judgeSourceOf, examKeys, isJuniorGrade, juniorExamDraft,
+  scoresToCell, subjectMax, parseInputSheetCsv, toCsv, SUBJECT_KEYS, judgeLineFor, judgeSourceOf, examKeys, isJuniorGrade, juniorExamDraft, juniorTestName, seniorBaseFor,
   type MoshiExam, type MoshiResult, type Scores,
 } from './model.ts';
 import { REFERENCES, TO_REF, refJudgeLines, refSchoolByCode, refSchoolFor, referenceForDate, referenceUpTo } from './reference.ts';
@@ -1003,7 +1003,7 @@ test('中1・中2の回：国語・英語・数学の3教科。中3の回をも�
   // 中3の回（過去の実施データ・数学＋9点を結んである）をもとに中1の回を作る
   const base = exam({ name: '2026 本番レベル模試 11月', date: '2026-11-22', schedule: [{ label: '受付', time: '8:40' }, { label: '国語', time: '9:00' }, { label: '社会', time: '13:00' }, { label: '理科', time: '14:05' }], outside: { source: 'x', n: 793, mean: { ja: 55.4, ma: 45.3 }, sd: { ja: 18.2, ma: 15 }, ref: 'shuki-2023-10', shift: { ma: 9 } }, judges: [{ code: '518-01', ref: '', refName: '', rule: '', bDev: 50, bScore: 300, capacity: null }] });
   const d = juniorExamDraft(base, '中1');
-  assert.equal(d.name, '2026 本番レベル模試 11月（中1）');
+  assert.equal(d.name, '2026 特待生選抜テスト 11月（中1）');
   assert.equal(d.grade, '中1');
   assert.equal(d.date, '2026-11-22');
   assert.deepEqual(d.schedule.map((x) => x.label), ['受付', '国語']);
@@ -1115,4 +1115,18 @@ test('中1・中2の成績表：推移・前回は同じ学年の回だけ。三
   assert.equal(f.mean, linked.outside.mean.k3);
   const want = 50 + (10 * (185 - (linked.outside.mean.k3 as number))) / (linked.outside.sd.k3 as number);
   assert.ok(Math.abs((f.dev as number) - Math.min(75, Math.max(25, want))) < 1e-9);
+});
+
+test('中1・中2は「特待生選抜テスト」。もとにした中3の回（大問の配点がそろう回）を見つける', () => {
+  assert.equal(juniorTestName('2026 本番レベル模試 11月（中1）'), '2026 特待生選抜テスト 11月（中1）');
+  assert.equal(juniorTestName('1122中１２特待選抜テスト'), '1122中１２特待選抜テスト');
+  const jsub = DEFAULT_SUBJECTS.map((s) => (['so', 'sc'].includes(s.key) ? { ...s, questions: [] } : s));
+  const j = exam({ id: 'j1', grade: '中1', date: '2026-11-22', subjects: jsub });
+  const s11 = exam({ id: 's11', date: '2026-11-22' });
+  const s10 = exam({ id: 's10', date: '2026-10-18' });
+  const other = exam({ id: 'sx', date: '2026-11-22', subjects: DEFAULT_SUBJECTS.map((s) => (s.key === 'ma' ? { ...s, questions: s.questions.slice(1) } : s)) });
+  const j2 = exam({ id: 'j2', grade: '中2', date: '2026-11-22', subjects: jsub });
+  assert.equal(seniorBaseFor(j, [j2, other, s10, s11])?.id, 's11');
+  assert.equal(seniorBaseFor(j, [j2, other, s10])?.id, 's10');
+  assert.equal(seniorBaseFor(j, [j2, other]), null);
 });
