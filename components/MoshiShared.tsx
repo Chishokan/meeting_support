@@ -7,7 +7,7 @@
 import { SkTable } from '@/components/Skeleton';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { CAMPUS_NAMES, SUBJECT_KEYS, campusInfo, isJuniorGrade, round1, sortExams, type KenitsuExam, type KenitsuResult, type MoshiExam, type MoshiResult } from '@/lib/moshi/model';
+import { CAMPUS_NAMES, JUNIOR_GRADES, SUBJECT_KEYS, campusInfo, isJuniorGrade, round1, sortExams, type KenitsuExam, type KenitsuResult, type MoshiExam, type MoshiResult } from '@/lib/moshi/model';
 import { MOSHI_DEPTS } from '@/lib/moshi/access';
 import { withPastRules } from '@/lib/moshi/pastData';
 import { refJudgeLines, referenceUpTo } from '@/lib/moshi/reference';
@@ -67,6 +67,30 @@ function prepareExam(e: MoshiExam): MoshiExam {
 export const EMPTY_EXAMS: MoshiExam[] = [];
 export function seniorExams(exams: MoshiExam[]): MoshiExam[] {
   return exams.filter((e) => !isJuniorGrade(e.grade));
+}
+
+const JUNIOR_GRADE_KEY = 'moshi.juniorGrade';
+
+/** 中1・中2の画面で選んでいる学年（端末ごとに覚える。成績入力・成績表・順位表で同じ学年が開く）。on が false なら覚えない。 */
+export function useJuniorGrade(on = true) {
+  const [grade, setGrade] = useState<string>(JUNIOR_GRADES[0]);
+  useEffect(() => {
+    if (!on) return;
+    try { const g = localStorage.getItem(JUNIOR_GRADE_KEY); if (g && (JUNIOR_GRADES as readonly string[]).includes(g)) setGrade(g); } catch {}
+  }, [on]);
+  const pickGrade = (g: string) => { setGrade(g); try { localStorage.setItem(JUNIOR_GRADE_KEY, g); } catch {} };
+  return { grade, pickGrade };
+}
+
+/** 学年（中1／中2）の切り替え。 */
+export function GradeSeg({ grade, onGrade }: { grade: string; onGrade: (g: string) => void }) {
+  return (
+    <div className="ms-seg" role="tablist" aria-label="学年">
+      {JUNIOR_GRADES.map((g) => (
+        <button key={g} type="button" role="tab" aria-selected={grade === g} className={grade === g ? 'on' : ''} onClick={() => onGrade(g)}>{g}</button>
+      ))}
+    </div>
+  );
 }
 
 export function useMoshiData() {
