@@ -1082,7 +1082,7 @@ node scripts/check-yoko.mjs --confirmed # 確定のものだけ（不足があ�
 - 担当欄の2人書き（「中山、山田太郎」）は、model.ts の isMine・staffNames が1人ずつに分けて読む
 
 セットアップ（本番と dev で1回ずつ）：
-1. Supabase の SQL Editor で `supabase/migrations/0008_monpai_sukima.sql` を実行（chishokan_dev と chishokan_prod の2回）
+1. Supabase の SQL Editor で `supabase/migrations/0009_monpai_sukima.sql` を実行（chishokan_dev と chishokan_prod の2回）
 2. LINE Developers：プロバイダー「株式会社智翔館」に **LINE ログインチャネル**を作る（採用LINEの Messaging API チャネル 2012665579 とは別）
    - 「リンクされたLINE公式アカウント」に【採用】智翔館公式（@271yqsvj）を選ぶ（友だち追加の確認に使う）
    - LIFF を追加：サイズ Full、エンドポイント URL `https://meeting-support.vercel.app/sukima`（dev 用は `https://meeting-support-dev.vercel.app/sukima` で別の LIFF）、

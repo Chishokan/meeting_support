@@ -1,6 +1,6 @@
 // 門配のスキマバイト募集の保存・取得。サーバ専用。
 //
-// 保存先は Supabase（supabase/migrations/0008_monpai_sukima.sql）。門配スタッフの名簿と同じく、
+// 保存先は Supabase（supabase/migrations/0009_monpai_sukima.sql）。門配スタッフの名簿と同じく、
 // スプレッドシート（Apps Script）の保存先では使えない。手元の開発だけ .data/sukima.json に保存する。
 // 門配の記録そのもの（日付・学校・担当）は、これまでどおり lib/monpai/store.ts から読み書きする。
 

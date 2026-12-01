@@ -12,7 +12,7 @@
   - 門配管理に「スキマ応募」タブ（管理部門だけ）：応募を門配ごとに見て［担当にする］で門配の担当欄と門配スタッフの名簿（所属「スキマバイト」）に入れる。
     見送り・担当を外す、採用LINEのチャットで送る文の下書き、回ごとの募集の締め切り、
     「発信」に採用LINEの友だちへのお知らせ（配信文と画像）・応答メッセージの文、インスタ用の画像（4:5・9:16）とキャプション（インスタの告知はいまは止めている）
-  - Supabase のテーブル（supabase/migrations/0008_monpai_sukima.sql）。応募は門配の日から1年で自動で消す（vercel.json の cron）
+  - Supabase のテーブル（supabase/migrations/0009_monpai_sukima.sql）。応募は門配の日から1年で自動で消す（vercel.json の cron）
   - 環境変数 SUKIMA_LIFF_ID・SUKIMA_LINE_CHANNEL_ID（.env.example）
 
 ### 変更
