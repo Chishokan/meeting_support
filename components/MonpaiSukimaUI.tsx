@@ -4,12 +4,13 @@
 //   応募      … 採用LINEの応募画面（/sukima）から来た応募を、門配ごとに見る。［担当にする］で門配の担当欄と門配スタッフの名簿に入る。
 //               担当にした・見送ったあとは、採用LINEのチャットで本人に送る文の下書きを出す（人事が見直して送る。通数は使わない）
 //   募集中の回 … 応募画面に出ている門配の一覧。回ごとに募集を締め切る／再開する
-//   発信      … インスタ用の画像（フィード 4:5・ストーリーズ 9:16）とキャプション、採用LINEの応答メッセージの文
+//   発信      … 採用LINEの友だちへのお知らせ（配信文と画像）・応答メッセージの文、インスタ用の画像とキャプション
 // 応募の入り口は採用LINEだけ（インスタから応募画面にはつながない。人事、2026-11-30）。
+// インスタでの告知はいったん止め、まず採用LINEの今の友だちに向けて告知する（人事、2026-12-01）。
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  SUKIMA_COPY, confirmMessage, dayLabel, declineMessage, instagramCaption, lineReplyText, timeLabel,
+  SUKIMA_COPY, confirmMessage, dayLabel, declineMessage, instagramCaption, lineBroadcastText, lineReplyText, timeLabel,
   type EntryStatus, type SukimaEntry, type SukimaPerson, type SukimaSlot,
 } from '@/lib/monpai/sukima';
 import { reasonText } from '@/lib/monpai/client';
@@ -109,7 +110,7 @@ export default function MonpaiSukimaUI({ canEdit, liffUrl }: { canEdit: boolean;
         <div className="mp-tabs">
           <button className={`mp-tab ${view === 'entries' ? 'active' : ''}`} onClick={() => setView('entries')}>応募{waiting > 0 && <span className="mp-badge">{waiting}</span>}</button>
           <button className={`mp-tab ${view === 'slots' ? 'active' : ''}`} onClick={() => setView('slots')}>募集中の回</button>
-          <button className={`mp-tab ${view === 'post' ? 'active' : ''}`} onClick={() => setView('post')}>発信（インスタ・LINE）</button>
+          <button className={`mp-tab ${view === 'post' ? 'active' : ''}`} onClick={() => setView('post')}>発信（LINE・インスタ）</button>
         </div>
       </div>
       <div className="mp-note mp-note-info">
@@ -127,7 +128,7 @@ export default function MonpaiSukimaUI({ canEdit, liffUrl }: { canEdit: boolean;
             <div className="ib-sum"><b>{openSlots.length}</b><span>募集中の回</span></div>
           </div>
           <label className="mp-check"><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />過ぎた回（30日前まで）も見る</label>
-          {groups.length === 0 && <div className="mp-empty">まだ応募はありません。「発信」からインスタの画像を作って、募集を知らせましょう。</div>}
+          {groups.length === 0 && <div className="mp-empty">まだ応募はありません。「発信」から採用LINEのお知らせを作って、募集を知らせましょう。</div>}
           {groups.map((g) => (
             <section key={g.recordId} className="mp-card mp-sk-group">
               <div className="mp-sk-head">
@@ -278,17 +279,16 @@ function DraftModal({ draft, onClose }: { draft: Draft; onClose: () => void }) {
 
 // ---- 発信（インスタの画像・キャプション、LINE の応答メッセージ） ---------------------------------
 
-type Size = 'feed' | 'story';
+type Size = 'line' | 'feed' | 'story';
 const SIZES: Record<Size, { w: number; h: number; label: string }> = {
-  feed: { w: 1080, h: 1350, label: 'フィード（4:5）' },
-  story: { w: 1080, h: 1920, label: 'ストーリーズ（9:16）' },
+  line: { w: 1080, h: 1350, label: '採用LINE用（4:5）' },
+  feed: { w: 1080, h: 1350, label: 'インスタ フィード（4:5）' },
+  story: { w: 1080, h: 1920, label: 'インスタ ストーリーズ（9:16）' },
 };
 
 function PostView({ slots, liffUrl }: { slots: SukimaSlot[]; liffUrl: string }) {
   const [days, setDays] = useState(14);
-  const [size, setSize] = useState<Size>('feed');
   const [copied, setCopied] = useState('');
-  const ref = useRef<HTMLCanvasElement>(null);
   const pick = useMemo(() => {
     if (!slots.length) return [];
     const until = new Date(`${slots[0].date}T00:00:00Z`);
@@ -296,70 +296,80 @@ function PostView({ slots, liffUrl }: { slots: SukimaSlot[]; liffUrl: string }) 
     const last = until.toISOString().slice(0, 10);
     return slots.filter((s) => s.date < last);
   }, [slots, days]);
+  const broadcast = useMemo(() => lineBroadcastText(pick), [pick]);
   const caption = useMemo(() => instagramCaption(pick), [pick]);
   const reply = lineReplyText(liffUrl || 'https://liff.line.me/（LIFF の ID）');
-
-  useEffect(() => {
-    const c = ref.current;
-    if (c) drawPoster(c, pick, size);
-  }, [pick, size]);
-
-  function save() {
-    const c = ref.current;
-    if (!c) return;
-    c.toBlob((b) => {
-      if (!b) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = `sukima-monpai-${size}-${pick[0]?.date ?? 'none'}.jpg`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    }, 'image/jpeg', 0.92);
-  }
-
   const done = (k: string) => () => { setCopied(k); setTimeout(() => setCopied(''), 2000); };
 
   return (
     <div className="mp-sk-post">
+      <div className="mp-add-row">
+        <label>載せる期間
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            <option value={7}>最初の回から1週間</option>
+            <option value={14}>最初の回から2週間</option>
+            <option value={35}>募集中の回すべて</option>
+          </select>
+        </label>
+        <span className="mp-legend">募集中の回 {slots.length}件のうち {pick.length}件を載せます</span>
+      </div>
+
       <section className="mp-card">
-        <h2 className="mp-h2" style={{ marginTop: 0 }}>インスタ用の画像</h2>
+        <h2 className="mp-h2" style={{ marginTop: 0 }}>採用LINEの友だちへのお知らせ</h2>
         <p className="mp-legend" style={{ marginTop: 0 }}>
-          募集中の回から作ります。応募の入り口は採用LINEだけなので、画像とキャプションでは「採用LINEに登録して『{SUKIMA_COPY.keyword}』と送る」を案内します。
-          ストーリーズでは、リンクのスタンプに採用LINEの友だち追加（{SUKIMA_COPY.lineAddUrl}）を付けてください。
+          一斉配信は、届く友だちの人数ぶん通数を使います（無料プランは月200通。紹介のお願いの自動送信と共有）。画像と文を1回で送れば、1人1通です。
+          メニューの［スキマバイト］が使えるようになってから送ってください。
         </p>
-        <div className="mp-add-row">
-          <label>載せる期間
-            <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              <option value={7}>最初の回から1週間</option>
-              <option value={14}>最初の回から2週間</option>
-              <option value={35}>募集中の回すべて</option>
-            </select>
-          </label>
-          <label>大きさ
-            <select value={size} onChange={(e) => setSize(e.target.value as Size)}>
-              {(Object.keys(SIZES) as Size[]).map((k) => <option key={k} value={k}>{SIZES[k].label}</option>)}
-            </select>
-          </label>
-          <button className="mp-btn primary" disabled={!pick.length} onClick={save}>画像を保存（JPEG）</button>
-        </div>
-        {!pick.length && <div className="mp-note">募集中の回がないため、画像を作れません。</div>}
-        <canvas ref={ref} className={`mp-sk-canvas ${size}`} width={SIZES[size].w} height={SIZES[size].h} />
+        <textarea className="mp-sk-text" rows={16} readOnly value={broadcast} />
+        <button className="mp-btn" onClick={() => copy(broadcast, done('broadcast'))}>{copied === 'broadcast' ? 'コピーしました' : '配信文をコピー'}</button>
+        <Poster slots={pick} size="line" />
       </section>
 
       <section className="mp-card">
-        <h2 className="mp-h2" style={{ marginTop: 0 }}>インスタのキャプション</h2>
-        <textarea className="mp-sk-text" rows={14} readOnly value={caption} />
-        <button className="mp-btn" onClick={() => copy(caption, done('caption'))}>{copied === 'caption' ? 'コピーしました' : 'キャプションをコピー'}</button>
-      </section>
-
-      <section className="mp-card">
-        <h2 className="mp-h2" style={{ marginTop: 0 }}>採用LINE</h2>
+        <h2 className="mp-h2" style={{ marginTop: 0 }}>採用LINEのメニュー・応答メッセージ</h2>
         {!liffUrl && <div className="mp-note">応募画面の LIFF がまだ設定されていません（環境変数 SUKIMA_LIFF_ID）。設定すると、ここに応募画面の URL が出ます。</div>}
-        {liffUrl && <p className="mp-legend" style={{ marginTop: 0 }}>応募画面の URL：<a href={liffUrl} target="_blank" rel="noopener noreferrer">{liffUrl}</a>（リッチメニューのボタンにもこの URL を付けます）</p>}
-        <p className="mp-legend">キーワード「{SUKIMA_COPY.keyword}」の応答メッセージの文（応答メッセージとリッチメニューは通数を使いません）：</p>
+        {liffUrl && <p className="mp-legend" style={{ marginTop: 0 }}>応募画面の URL（メニューの［スキマバイト］のリンクに付ける）：<a href={liffUrl} target="_blank" rel="noopener noreferrer">{liffUrl}</a></p>}
+        <p className="mp-legend">キーワード「{SUKIMA_COPY.keyword}」の応答メッセージの文（応答メッセージとメニューは通数を使いません）：</p>
         <textarea className="mp-sk-text" rows={8} readOnly value={reply} />
         <button className="mp-btn" onClick={() => copy(reply, done('reply'))}>{copied === 'reply' ? 'コピーしました' : '応答メッセージの文をコピー'}</button>
       </section>
+
+      <details className="mp-card mp-sk-ig">
+        <summary className="mp-h2">インスタ用の画像とキャプション（いまは告知を止めています）</summary>
+        <p className="mp-legend">
+          インスタからは応募画面につながず、「採用LINEに登録して『{SUKIMA_COPY.keyword}』と送る」を案内します。
+          ストーリーズでは、リンクのスタンプに採用LINEの友だち追加（{SUKIMA_COPY.lineAddUrl}）を付けてください。
+        </p>
+        <Poster slots={pick} size="feed" />
+        <Poster slots={pick} size="story" />
+        <textarea className="mp-sk-text" rows={14} readOnly value={caption} />
+        <button className="mp-btn" onClick={() => copy(caption, done('caption'))}>{copied === 'caption' ? 'コピーしました' : 'キャプションをコピー'}</button>
+      </details>
+    </div>
+  );
+}
+
+function Poster({ slots, size }: { slots: SukimaSlot[]; size: Size }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (c) drawPoster(c, slots, size);
+  }, [slots, size]);
+  function save() {
+    ref.current?.toBlob((b) => {
+      if (!b) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = `sukima-monpai-${size}-${slots[0]?.date ?? 'none'}.jpg`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }, 'image/jpeg', 0.92);
+  }
+  return (
+    <div className="mp-sk-poster">
+      <canvas ref={ref} className={`mp-sk-canvas ${size}`} width={SIZES[size].w} height={SIZES[size].h} />
+      <button className="mp-btn primary" disabled={!slots.length} onClick={save}>{SIZES[size].label}の画像を保存（JPEG）</button>
+      {!slots.length && <div className="mp-note">募集中の回がないため、画像を作れません。</div>}
     </div>
   );
 }
@@ -407,6 +417,7 @@ function drawPoster(c: HTMLCanvasElement, slots: SukimaSlot[], size: Size) {
   const ctx = c.getContext('2d');
   if (!ctx) return;
   const story = size === 'story';
+  const forLine = size === 'line';
   // 大きさごとの寸法（フィード／ストーリーズ）
   const L = story
     ? { top: 250, bottom: h - 300, band: 450, kicker: 42, title: 108, chip: 32, head: 44, row: 66, day: 38, time: 34, place: 36, dayW: 236, timeW: 236, cta: 270 }
@@ -422,7 +433,7 @@ function drawPoster(c: HTMLCanvasElement, slots: SukimaSlot[], size: Size) {
   let y = L.top + L.kicker + 24;
   ctx.fillStyle = YELLOW;
   ctx.font = `700 ${L.kicker}px ${FONT}`;
-  ctx.fillText('スキマバイト募集中｜智翔館', X, y);
+  ctx.fillText(forLine ? 'NEW｜スキマバイト始めました' : 'スキマバイト募集中｜智翔館', X, y);
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 ${L.title}px ${FONT}`;
   y += L.title * 1.2;
@@ -466,7 +477,7 @@ function drawPoster(c: HTMLCanvasElement, slots: SukimaSlot[], size: Size) {
   if (slots.length > shown.length) {
     ctx.fillStyle = '#5b6878';
     ctx.font = `700 ${L.time}px ${FONT}`;
-    ctx.fillText(`ほか ${slots.length - shown.length}回。くわしくは採用LINEで`, X, y);
+    ctx.fillText(`ほか ${slots.length - shown.length}回。${forLine ? 'メニューから一覧を見られます' : 'くわしくは採用LINEで'}`, X, y);
   }
 
   // 応募のしかた（採用LINE）
@@ -480,15 +491,16 @@ function drawPoster(c: HTMLCanvasElement, slots: SukimaSlot[], size: Size) {
   let cy = by + head + (story ? 34 : 22);
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 ${head}px ${FONT}`;
-  ctx.fillText('応募は採用LINEから', X + 10, cy);
-  const l1 = `友だち追加 → 「${SUKIMA_COPY.keyword}」と送る`;
+  // 採用LINEの友だち向けは「メニューから応募」、インスタ向けは「友だち追加して送る」
+  ctx.fillText(forLine ? 'メニューの［スキマバイト］から' : '応募は採用LINEから', X + 10, cy);
+  const l1 = forLine ? '日にちと場所を見て、そのまま応募できます' : `友だち追加 → 「${SUKIMA_COPY.keyword}」と送る`;
   ctx.font = `700 ${fit(ctx, l1, 700, sub, w - X * 2 - 20)}px ${FONT}`;
   cy += sub + (story ? 26 : 16);
   ctx.fillText(l1, X + 10, cy);
   ctx.fillStyle = YELLOW;
   ctx.font = `800 ${sub}px ${FONT}`;
   cy += sub + (story ? 18 : 10);
-  ctx.fillText(`LINE ID ${SUKIMA_COPY.lineId}`, X + 10, cy);
+  ctx.fillText(forLine ? '見るだけでもOK・質問はこのトークで' : `LINE ID ${SUKIMA_COPY.lineId}`, X + 10, cy);
   if (story) {
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 28px ${FONT}`;

@@ -295,6 +295,28 @@ export function instagramCaption(slots: SukimaSlot[], max = 8): string {
   ].join('\n');
 }
 
+/**
+ * 採用LINEの友だちへのお知らせ（一斉配信）の文。友だち全員に届くので通数を使う（届く人数ぶん）。
+ * 応募や紹介をせかす書き方にせず、「見るだけでも」「気軽に聞いて」と敷居を下げる（人事の方針、2026-11）。
+ */
+export function lineBroadcastText(slots: SukimaSlot[], max = 5): string {
+  const shown = slots.slice(0, max);
+  return [
+    '【新しく始めました】スキマバイト',
+    '校門前のチラシ配布',
+    '',
+    '下校の時間に、中学校・小学校の校門の前で、塾のチラシを手渡しするお仕事です。',
+    `・${SUKIMA_COPY.wage}（${SUKIMA_COPY.transport}）`,
+    `・${SUKIMA_COPY.length}`,
+    '・1回だけでもOK。空いている日を選べます',
+    ...(shown.length ? ['', '▼ 近いうちの回', ...shown.map((s) => `${dayLabel(s.date)} ${timeLabel(s.time)} ${s.district}・${s.school}`)] : []),
+    ...(slots.length > shown.length ? [`ほか${slots.length - shown.length}回`] : []),
+    '',
+    'メニューの［スキマバイト］を押すと、日にちと場所の一覧が見られます。そのまま応募もできます。',
+    '見るだけでも大丈夫です。わからないことは、このトークで気軽に聞いてください（平日10:00〜17:00）。',
+  ].join('\n');
+}
+
 /** 採用LINEの応答メッセージ（キーワード「スキマバイト」）の文。応答メッセージは通数を使わない。 */
 export function lineReplyText(liffUrl: string): string {
   return [
