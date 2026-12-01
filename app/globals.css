@@ -3445,6 +3445,56 @@ body.ms-focus .ms .page-head, body.ms-focus .ms-kind { display: none; }
 .rs-points-sm { font-size: 6.6pt; line-height: 1.45; padding: 1mm 1.6mm; }
 .rs-points-sm li { grid-template-columns: 23mm 1fr; }
 
+/* 中1・中2の個人成績表（components/MoshiJuniorSheet.tsx）。志望校判定が無いので、面談の画面の中身を2段に並べる。
+   上の段：表題・氏名・成績のポイント ／ 今回の成績（偏差値グラフつき）。下の段：設問別得点・教科のバランス ／ 県全体の分布 ／ 偏差値推移・偏差値の分布 */
+.rs-sheet.rs-jr { grid-template-columns: 104mm 86mm 85mm; grid-template-rows: auto minmax(0, 1fr) auto; row-gap: 1.6mm; }
+.rs-jr-top { grid-column: 1 / -1; display: grid; grid-template-columns: 95mm minmax(0, 1fr); column-gap: 4mm; align-items: start; }
+.rs-jr .rs-title { font-size: 12.6pt; }
+.rs-jr .rs-jr-pill { margin: 1mm 0 1.2mm; padding: .5mm 3mm; font-size: 8.4pt; }
+.rs-jr-info { margin-bottom: 1.6mm; }
+.rs-jr-points { font-size: 6.8pt; line-height: 1.5; padding: 1.2mm 2mm; }
+.rs-jr-points li { grid-template-columns: 23mm 1fr; }
+.rs-now { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7pt; }
+.rs-now th, .rs-now td { border: .2mm solid #9a9a9a; padding: .3mm 1.2mm; height: 6.4mm; }
+.rs-now thead th { background: #d9b48f; font-weight: 700; text-align: center; font-size: 6.4pt; height: auto; line-height: 1.2; }
+.rs-now thead th small { font-weight: 400; font-size: 5.6pt; }
+.rs-now tbody th { text-align: left; background: #fbeee2; font-size: 8pt; white-space: nowrap; }
+.rs-now tbody td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rs-now tbody td b { font-size: 9.5pt; }
+.rs-now tbody small { font-size: 5.8pt; color: #555; }
+.rs-now .rs-now-dev { font-size: 10pt; font-weight: 700; }
+.rs-now tr.rs-now-total th, .rs-now tr.rs-now-total td { background: #fff4e6; }
+.rs-now tr.rs-now-total th { font-size: 8.6pt; }
+.rs-now .rs-now-g { padding: .3mm 2mm; }
+.rs-now thead th.rs-now-g { text-align: left; }
+.rs-now-c1 { width: 14mm; } .rs-now-c2 { width: 21mm; } .rs-now-c3 { width: 15mm; } .rs-now-c4 { width: 12mm; }
+.rs-now-c6 { width: 20mm; } .rs-now-c7 { width: 22mm; } .rs-now-c8 { width: 20mm; } .rs-now-c9 { width: 12mm; }
+.rs-now-scale { position: relative; height: 2.6mm; margin-top: .4mm; font-weight: 400; font-size: 5.4pt; }
+.rs-now-scale span { position: absolute; transform: translateX(-50%); }
+.rs-now-diff { font-weight: 700; }
+.rs-now-diff.up { color: #1c5cab; }
+.rs-now-diff.down { color: #d40000; }
+.rs-track { position: relative; height: 3.6mm; background: #eef1f4; }
+.rs-track i { position: absolute; top: 0; bottom: 0; width: .2mm; background: #d7dce2; }
+.rs-track i.rs-50 { background: #9aa3ad; }
+.rs-tbar { position: absolute; left: 0; top: 0; bottom: 0; opacity: .92; }
+.rs-tprev { position: absolute; top: -.6mm; bottom: -.6mm; width: .6mm; margin-left: -.3mm; background: #111; border-radius: .2mm; }
+.rs-track-q { height: 2.4mm; }
+.rs-jr-q { margin-top: 0; font-size: 6.5pt; }
+.rs-jr-q th, .rs-jr-q td { height: 4.2mm; }
+.rs-jr-q tbody th { vertical-align: middle; text-align: center; }
+.rs-jr-q-sum { display: block; font-size: 5.4pt; color: #555; font-weight: 400; }
+.rs-jr-q-g { width: 21mm; }
+.rs-jr-q td.rs-jr-q-g { padding: 0 1.4mm; }
+.rs-jr-radar { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.rs-jr-radar .rs-chart { width: 100%; max-height: 100%; }
+.rs-jd { margin: 0 0 .6mm; }
+.rs-jd figcaption { display: flex; align-items: baseline; gap: 2mm; font-size: 6.4pt; color: #333; }
+.rs-jd figcaption b { font-size: 7.6pt; color: #111; }
+.rs-jd-me { margin-left: auto; color: #1c5cab; font-weight: 700; }
+.rs-jd-src { margin: -.4mm 0 0; font-size: 5.4pt; color: #8a6a2a; text-align: right; }
+.rs-jr .rs-trend-chart { margin: 1.2mm 0 0; }
+
 @media print {
   .rs-fit { overflow: visible; }
   .rs-fit-inner { zoom: 1 !important; padding: 0; box-shadow: none; width: auto; }
