@@ -298,8 +298,9 @@ export function padRows(rows: TrendRow[], min: number): (TrendRow | null)[] {
 // ---- グラフ ----------------------------------------------------------------
 
 /** 得点の分布（縦棒・高い点から）。自分の入る棒だけ濃くして「あなた」と書く。 */
-export function ScoreDist({ bins, label = '五教科の得点の分布' }: { bins: Bin[]; label?: string }) {
-  const W = 330, H = 150, left = 22, right = 4, top = 10, bottom = 44;
+export function ScoreDist({ bins, label = '五教科の得点の分布', h = 150 }: { bins: Bin[]; label?: string; h?: number }) {
+  // h：グラフの高さ（幅 330 に対して。低くするときは下の目盛りの余白も少し詰める）
+  const W = 330, H = h, left = 22, right = 4, top = 10, bottom = h < 150 ? 39 : 44;
   const maxC = Math.max(1, ...bins.map((b) => b.count));
   const step = niceStep(maxC);
   const yMax = Math.ceil(maxC / step) * step;
