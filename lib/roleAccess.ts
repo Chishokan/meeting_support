@@ -91,6 +91,15 @@ function appsOf(role: string | undefined): readonly RoleAppId[] | null {
   return ROLE_APPS[role as HubRole] ?? [];
 }
 
+/**
+ * 社員か（全アプリを開くロール。ロールの無い従来のログインも社員）。
+ * 総合メニューの「新着のお知らせ」（app/api/news）は社員だけに出す。スタッフには出さない（2026-11-30 職員の指示）。
+ * /api/news は APP_PATHS に入れていないので、スタッフが開くと middleware が 403 を返す。
+ */
+export function isEmployeeRole(role: string | undefined): boolean {
+  return appsOf(role) === null;
+}
+
 /** そのロールで、総合メニューにアプリのカードを出すか。 */
 export function roleCanUseApp(role: string | undefined, appId: string): boolean {
   const apps = appsOf(role);

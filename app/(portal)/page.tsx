@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { getSession } from '@/lib/core/auth';
 import { PORTAL_APPS } from '@/lib/portalApps';
-import { roleCanUseApp } from '@/lib/roleAccess';
+import { isEmployeeRole, roleCanUseApp } from '@/lib/roleAccess';
+import PortalNews from '@/components/PortalNews';
 
 export default function PortalPage() {
   // layout でログインを確認済み。ここではロールと部門（と名前）による出し分けにだけ使う。
@@ -10,9 +11,12 @@ export default function PortalPage() {
   const campus = s?.campus ?? '';
   const name = s?.name ?? '';
   const apps = PORTAL_APPS.filter((a) => roleCanUseApp(s?.role, a.id));
+  // 新着のお知らせ（議事録・事前共有・数値報告と門配の未入力・動画）は社員だけに出す。スタッフ（講師・アルバイト）には出さない。
+  const showNews = isEmployeeRole(s?.role);
 
   return (
     <div className="portal">
+      {showNews && <PortalNews />}
       <h1 className="portal-title">使うアプリを選んでください</h1>
       <div className="portal-grid">
         {apps.map((a) => {

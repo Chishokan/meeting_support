@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { APP_PATHS, OPEN_PATHS, ROLE_APPS, roleCanOpenPath, roleCanUseApp } from './roleAccess.ts';
+import { APP_PATHS, OPEN_PATHS, ROLE_APPS, isEmployeeRole, roleCanOpenPath, roleCanUseApp } from './roleAccess.ts';
 
 // 社員の画面・API の例（スタッフには開かないもの）
 const STAFF_ONLY = [
@@ -15,6 +15,7 @@ const STAFF_ONLY = [
   '/api/auth/to-color',
   '/manual/meeting-dx-manual-v0.18.0.pdf',
   '/inquiry', '/inquiry-qa', '/yoko-qa', // 古い URL（ほかのアプリへ送るだけ）
+  '/api/news', '/api/news/videos', // 総合メニューの「新着のお知らせ」は社員だけ
 ];
 
 test('社員と従来のログイン（ロール無し）は、どの画面・API も通す', () => {
@@ -65,6 +66,11 @@ test('総合メニューのカード：スタッフは3つだけ', () => {
   for (const id of ['seiseki', 'inquiry-board', 'monpai', 'interview-red', 'interview-chutobu', 'aptitude', 'helpdesk', 'color-pay', 'color-hrm']) {
     assert.equal(roleCanUseApp('teacher', id), false, id);
   }
+});
+
+test('新着のお知らせを出すのは社員（と従来のログイン）だけ。スタッフ・知らないロールには出さない', () => {
+  for (const role of ['admin', 'staff', 'employee', undefined]) assert.equal(isEmployeeRole(role), true, String(role));
+  for (const role of ['teacher', 'parent', '__proto__']) assert.equal(isEmployeeRole(role), false, role);
 });
 
 test('知らないロールには、どのアプリも開かない（ログインと別のログインの画面だけ）', () => {
