@@ -11,7 +11,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  SUBJECT_KEYS, SUBJECT_NAMES, SUBJECT_SHORT, byExamNo, campusInfo, computeStats, examKeys, examMax, isJuniorGrade, rankedRows, reportFigures,
+  JUNIOR_TEST_NAME, SUBJECT_KEYS, SUBJECT_NAMES, SUBJECT_SHORT, byExamNo, campusInfo, computeStats, examKeys, examMax, isJuniorGrade, rankedRows, reportFigures,
   kenExams, subjectMax, subjectOf, toCsv,
   type ExamStats, type KenitsuResult, type RowStat, type StatKey, type SubjectKey,
 } from '@/lib/moshi/model';
@@ -92,12 +92,14 @@ export function examShape(exam: ExamStats['exam']) {
   const junior = isJuniorGrade(exam.grade);
   const totalKey: StatKey = junior ? 'k3' : 'k5';
   const devKeys: StatKey[] = junior ? [...keys, 'k3'] : [...SUBJECT_KEYS, 'k3', 'k5'];
-  return { keys, junior, totalKey, devKeys, nk: `${keys.length}教科`, gradeLabel: exam.grade || '中3' };
+  // 見出し・CSV の名前（中1・中2は「特待生選抜テスト」が名前に無ければ前に付ける）
+  const title = junior && !exam.name.includes(JUNIOR_TEST_NAME) ? `${JUNIOR_TEST_NAME} ${exam.name}`.trim() : exam.name;
+  return { keys, junior, totalKey, devKeys, nk: `${keys.length}教科`, gradeLabel: exam.grade || '中3', title };
 }
 
 export function RankTab({ stats, campus }: { stats: ExamStats; campus: string }) {
   const { exam } = stats;
-  const { keys, junior, totalKey, devKeys, nk, gradeLabel } = examShape(exam);
+  const { keys, junior, totalKey, devKeys, nk, gradeLabel, title } = examShape(exam);
   const DEV_KEYS = devKeys;
   const [view, setView] = useState<RankView>('score');
   const rows = rankedRows(stats, campus || undefined);
@@ -129,7 +131,7 @@ export function RankTab({ stats, campus }: { stats: ExamStats; campus: string })
       ...DEV_KEYS.map((k) => { const d = x.total != null ? devOf(x, k) : null; return d == null ? '' : fmt1(d); }),
       ...(junior ? [] : x.r.choices.map(schoolName)),
     ]);
-    downloadCsv(`${exam.name}_順位表_${campus || '全校舎'}.csv`, toCsv([head, ...body]));
+    downloadCsv(`${title}_順位表_${campus || '全校舎'}.csv`, toCsv([head, ...body]));
   }
 
   return (
@@ -143,7 +145,7 @@ export function RankTab({ stats, campus }: { stats: ExamStats; campus: string })
         <button type="button" className="ms-btn" onClick={printPortrait}>印刷する</button>
         <button type="button" className="ms-btn ms-btn-sub" onClick={csv} disabled={!rows.length}>CSV で書き出す</button>
       </div>
-      <h2 className="ms-print-title">{exam.name}　順位表{view === 'dev' ? '（偏差値）' : ''}（{campusLabel(campus)}）</h2>
+      <h2 className="ms-print-title">{title}　順位表{view === 'dev' ? '（偏差値）' : ''}（{campusLabel(campus)}）</h2>
       {!ranked.length ? <p className="ms-note">{nk}すべての得点が入った人がまだいません。</p> : view === 'score' ? (
         <table className="ms-table ms-rank">
           <thead>
@@ -231,7 +233,7 @@ export function RankTab({ stats, campus }: { stats: ExamStats; campus: string })
       )}
       <p className="ms-fine">
         順位は、この回を受けた智翔館の{gradeLabel}生のうち{nk}がそろった {stats.complete}人の中でのもの（同点は同じ順位）。
-        偏差値は成績表と同じ値（{outside ? `${exam.outside?.source || '県全体の模試'}の平均点・標準偏差で換算。換算の値が無い教科は智翔館の受験者で計算` : '智翔館の受験者の中で計算'}）。
+        偏差値は成績表と同じ値（{outside ? `${(!junior && exam.outside?.source) || '県全体の模試'}の平均点・標準偏差で換算。換算の値が無い教科は智翔館の受験者で計算` : '智翔館の受験者の中で計算'}）。
       </p>
     </section>
   );
@@ -241,7 +243,7 @@ export function RankTab({ stats, campus }: { stats: ExamStats; campus: string })
 
 export function AvgTab({ stats }: { stats: ExamStats }) {
   const { exam } = stats;
-  const { keys, nk } = examShape(exam);
+  const { keys, nk, title } = examShape(exam);
   const campuses = Object.keys(stats.byCampus).sort((a, b) => (campusInfo(a)?.prefix ?? a).localeCompare(campusInfo(b)?.prefix ?? b));
   const groups = [{ label: '全体', g: stats.overall }, ...campuses.map((c) => ({ label: campusInfo(c)?.label ?? c, g: stats.byCampus[c] }))];
   return (
@@ -249,7 +251,7 @@ export function AvgTab({ stats }: { stats: ExamStats }) {
       <div className="ms-toolbar ms-noprint">
         <button type="button" className="ms-btn" onClick={printPortrait}>印刷する</button>
       </div>
-      <h2 className="ms-print-title">{exam.name}　平均点</h2>
+      <h2 className="ms-print-title">{title}　平均点</h2>
       <table className="ms-table ms-avg">
         <thead>
           <tr>
