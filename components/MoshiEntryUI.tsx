@@ -13,7 +13,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import {
-  JUNIOR_GRADES, SUBJECT_KEYS, SUBJECT_NAMES, byExamNo, campusInfo, campusOfExamNo, emptyScores, examKeys, examMax, inputSheetRows, juniorExamDraft,
+  SUBJECT_KEYS, SUBJECT_NAMES, byExamNo, campusInfo, campusOfExamNo, emptyScores, examKeys, examMax, inputSheetRows, juniorExamDraft,
   isPartial, nameKey, nextExamNo, normalizeChoice, normalizeExamNo, normalizeName, parseInputSheetCsv, parseScore, planPaste, subjectMax,
   subjectOf, subjectTotal, toCsv, toHalf,
   type Gender, type MoshiExam, type MoshiResult, type SubjectKey,
@@ -21,7 +21,7 @@ import {
 import { SCHOOLS, schoolName, toKenCode } from '@/lib/moshi/schools';
 import type { ResultField } from '@/lib/moshi/store';
 import {
-  EMPTY_EXAMS, ExamCampusBar, PageHead, StateNote, downloadCsv, newId, readCsvFile, reasonText, seniorExams, useExamCampus, useMoshiData,
+  EMPTY_EXAMS, ExamCampusBar, GradeSeg, PageHead, StateNote, downloadCsv, newId, readCsvFile, reasonText, seniorExams, useExamCampus, useJuniorGrade, useMoshiData,
 } from './MoshiShared';
 
 type View = 'scores' | 'roster';
@@ -40,18 +40,12 @@ function timeNow() {
   return new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
 }
 
-const GRADE_KEY = 'moshi.juniorGrade';
 
 export default function MoshiEntryUI({ name, junior = false }: { name: string; junior?: boolean }) {
   const { state, reload, setResults, setExams } = useMoshiData();
   const allExams = state.status === 'ready' ? state.exams : EMPTY_EXAMS;
   // 中1・中2の画面は学年を選んで、その学年の回だけ。中3の画面は中1・中2の回を出さない
-  const [grade, setGrade] = useState<string>(JUNIOR_GRADES[0]);
-  useEffect(() => {
-    if (!junior) return;
-    try { const g = localStorage.getItem(GRADE_KEY); if (g && (JUNIOR_GRADES as readonly string[]).includes(g)) setGrade(g); } catch {}
-  }, [junior]);
-  const pickGrade = (g: string) => { setGrade(g); try { localStorage.setItem(GRADE_KEY, g); } catch {} };
+  const { grade, pickGrade } = useJuniorGrade(junior);
   const exams = useMemo(() => (junior ? allExams.filter((e) => e.grade === grade) : seniorExams(allExams)), [allExams, junior, grade]);
   const results = state.status === 'ready' ? state.results : [];
   const { exam, examId, campus, pickExam, pickCampus } = useExamCampus(exams, { allowAll: false });
@@ -397,11 +391,7 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
   }
   const juniorBar = junior ? (
     <div className="ms-toolbar ms-noprint ms-junior-bar">
-      <div className="ms-seg" role="tablist" aria-label="学年">
-        {JUNIOR_GRADES.map((g) => (
-          <button key={g} type="button" role="tab" aria-selected={grade === g} className={grade === g ? 'on' : ''} onClick={() => pickGrade(g)}>{g}</button>
-        ))}
-      </div>
+      <GradeSeg grade={grade} onGrade={pickGrade} />
       <span className="ms-fine">国語・英語・数学の3教科。中3の成績入力とは別の回に入ります。</span>
       <span className="ms-spacer" />
       {baseExam && !hasForBase && (
