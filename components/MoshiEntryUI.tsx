@@ -546,7 +546,7 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
                 <tr>
                   <th className="ms-c-no">受験番号</th><th className="ms-c-name">氏名</th><th>性別</th>
                   <th>第一志望</th><th>第二志望</th><th>第三志望</th><th>第四志望</th>
-                  <th className="ms-c-absent" title="この回を受けない生徒。得点の表と受験票に出さない">受験しない</th><th></th>
+                  <th className="ms-c-absent" title={junior ? 'この回を受けない生徒。得点の表・順位表・成績表に出さない' : 'この回を受けない生徒。得点の表と受験票に出さない'}>受験しない</th><th></th>
                 </tr>
               </thead>
               <tbody>
