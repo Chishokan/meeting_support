@@ -1,25 +1,28 @@
 'use client';
 
-// 中1・中2の本番レベル模試の個人成績表（A4 横1枚。国語・英語・数学と三教科）。志望校判定は置かない（判定基準は中3の入試のもの）。
+// 中1・中2の特待生選抜テストの個人成績表（A4 横1枚。国語・英語・数学と三教科）。志望校判定は置かない（判定基準は中3の入試のもの）。
 // 面談の画面（components/MoshiHonbanDetail.tsx）で見せる中身を、1枚に並べる：
 //   上の段：表題・受験番号・氏名・所属・学年と成績のポイント ／ 今回の成績（得点・県平均・偏差値・偏差値グラフ・塾内順位・県内順位(推定)・前回との差）
-//   下の段：設問別得点（得点率のグラフつき）と教科のバランス ／ 県全体の得点の分布（三教科・国語・英語・数学）／ 教科別偏差値推移と偏差値の分布
+//   下の段：設問別得点（得点率のグラフつき。塾平均は出さず県平均とくらべる）と教科のバランス ／ 県全体の得点の分布（三教科・国語・英語・数学）／ 教科別偏差値推移と偏差値の分布
+// 設問別の県平均・県全体の分布・面談の画面（components/MoshiJuniorInterviewUI.tsx）で使う計算は juniorQuestionRows・juniorDists・seniorRates。
+// 注には、基準にした資料の実施年月・学年は書かない。
 // 偏差値・県内順位(推定)・県平均は中3と同じ基準（回に結んだ過去の実施データ。教科ごとの足す点も同じ。components/MoshiPast.tsx）。
 // 前回は、この回より前の同じ学年の回（MoshiJuniorReportUI がその学年の回だけを渡す）。
 // 数字の計算は lib/moshi/model.ts（reportFigures・trendRows・prevRecordFor・pointsOf）。
 
 import { useMemo } from 'react';
 import {
-  SUBJECT_NAMES, campusInfo, devBinsOf, examKeys, pointsOf, prevRecordFor, reportFigures, scoreBinsOf, subjectMax, subjectOf, trendRows,
-  type ExamStats, type MoshiExam, type RowStat, type StatKey, type SubjectKey,
+  JUNIOR_TEST_NAME, SUBJECT_NAMES, campusInfo, computeStats, devBinsOf, examKeys, pointsOf, prevRecordFor, reportFigures, scoreBinsOf, seniorBaseFor,
+  subjectMax, subjectOf, trendRows,
+  type Bin, type ExamStats, type Figure, type MoshiExam, type MoshiResult, type RowStat, type StatKey, type SubjectKey,
 } from '@/lib/moshi/model';
 import { pastMax, pastN } from '@/lib/moshi/pastData';
 import { COLOR, NAME, ORDER } from './MoshiDetailParts';
-import { Balance, DevDist, REPORT_TITLE, ScoreDist, TrendLines, f1, padRows, trendLabel } from './MoshiReportSheet';
-import { pastDistBins, pastModeOf, pastOf, pastQuestionCells, pastRankText, pastUses, pastWhen, shiftNote } from './MoshiPast';
+import { Balance, DevDist, ScoreDist, TrendLines, f1, padRows, trendLabel } from './MoshiReportSheet';
+import { pastDistBins, pastModeOf, pastOf, pastQuestionCells, pastRankText, pastUses } from './MoshiPast';
 
 const SHORT_NAME: Record<StatKey, string> = { ja: '国語', en: '英語', ma: '数学', so: '社会', sc: '理科', k3: '3教科', k5: '5教科' };
-const DIST_NAME: Record<StatKey, string> = { ...SHORT_NAME, k3: '三教科', k5: '五教科' };
+export const DIST_NAME: Record<StatKey, string> = { ...SHORT_NAME, k3: '三教科', k5: '五教科' };
 
 // 偏差値グラフの目盛り（面談の画面と同じ 25〜75）
 const LO = 25, HI = 75;
@@ -38,10 +41,86 @@ export function dev3List(stats: ExamStats): number[] {
     .filter((d): d is number => d != null);
 }
 
-export function JuniorReportSheet({ stats, statsList, row, devs3 }: {
+/** 中3の同じ問題の回（seniorBaseFor）の、大問ごとの塾内の正解率（0〜1）。問題が資料と違う教科（数学）の県平均の欄に使う（中3の成績表と同じ値）。 */
+export function seniorRates(exam: MoshiExam, exams: MoshiExam[], results: MoshiResult[]): Partial<Record<SubjectKey, number[]>> | undefined {
+  const base = seniorBaseFor(exam, exams);
+  if (!base) return undefined;
+  const st = computeStats(base, results);
+  const out: Partial<Record<SubjectKey, number[]>> = {};
+  for (const k of examKeys(exam)) {
+    if (!st.overall.sub[k]) continue;
+    out[k] = subjectOf(base, k).questions.map((q, i) => (st.overall.questionMean[k][i] ?? 0) / q.max);
+  }
+  return out;
+}
+
+/** 設問別得点の1行。ref はくらべる県平均の得点率（0〜1）。cell は県平均の欄（'skip' は上の行にまとめてある）。 */
+export type JrQRow = {
+  k: SubjectKey; i: number; n: number; max: number; topic: string; taken: boolean;
+  score: number | null; rate: number | null; ref: number | null; cell: { text: string; span: number } | 'skip';
+};
+
+/**
+ * 中1・中2の設問別得点（塾平均は出さない）。県平均は中3と同じ：大問が資料と合う教科は資料の県平均（2つの大問で1行のときは同じ値）、
+ * 資料をずらして使う教科（問題が違う教科。数学）は中3の同じ問題の回の塾内の正解率（refRates）。
+ */
+export function juniorQuestionRows(exam: MoshiExam, row: RowStat, refRates?: Partial<Record<SubjectKey, number[]>>): { rows: JrQRow[]; hasRef: boolean } {
+  const past = pastOf(exam);
+  const pq = pastQuestionCells(exam, past);
+  const rows: JrQRow[] = [];
+  for (const k of examKeys(exam)) {
+    const qs = subjectOf(exam, k).questions;
+    const taken = row.sub[k] != null;
+    const cells = pq?.[k] ?? null;
+    const shifted = !cells && !!past && pastModeOf(exam, past, k) === 'shift';
+    let groupRate: number | null = null;
+    qs.forEach((q, i) => {
+      const score = taken ? row.r.scores[k]?.[i] ?? 0 : null;
+      let ref: number | null = null;
+      let cell: JrQRow['cell'];
+      if (cells) {
+        const c = cells[i];
+        if (c === 'skip') { ref = groupRate; cell = 'skip'; }
+        else { groupRate = c.rate / 100; ref = groupRate; cell = { text: `${c.rate}%`, span: c.span }; }
+      } else {
+        ref = shifted ? refRates?.[k]?.[i] ?? null : null;
+        cell = { text: ref == null ? '' : `${Math.round(ref * 100)}%`, span: 1 };
+      }
+      rows.push({ k, i, n: qs.length, max: q.max, topic: q.topic, taken, score, rate: score == null ? null : score / q.max, ref, cell });
+    });
+  }
+  return { rows, hasRef: rows.some((x) => x.ref != null) };
+}
+
+export type JrDist = { k: StatKey; f: Figure; usePast: boolean; bins: Bin[]; n: number; mean: number | null; rank: string };
+
+/** 県全体の得点の分布（三教科・国英数）。資料を使う項目は県全体の分布と県内順位（推定）、使わない項目はこの回の智翔館の受験者の分布と塾内順位。 */
+export function juniorDists(stats: ExamStats, row: RowStat): JrDist[] {
+  const { exam } = stats;
+  const past = pastOf(exam);
+  const figs = reportFigures(stats, row);
+  return (['k3', ...examKeys(exam)] as StatKey[]).map((k) => {
+    const f = figs.find((x) => x.key === k)!;
+    const usePast = !!past && pastUses(exam, past, k) && f.max === pastMax(past, k);
+    const vals = k === 'k3'
+      ? stats.rows.map((x) => x.total3).filter((v): v is number => v != null)
+      : stats.rows.map((x) => x.sub[k as SubjectKey]).filter((v): v is number => v != null);
+    return {
+      k, f, usePast,
+      bins: usePast ? pastDistBins(past!, k, f.score) : scoreBinsOf(vals, f.score, f.max, k === 'k3' ? 15 : 5),
+      n: usePast ? pastN(past!, k) : vals.length,
+      mean: usePast ? past!.mean[k] : (k === 'k3' ? stats.overall.total3?.mean : stats.overall.sub[k as SubjectKey]?.mean) ?? null,
+      rank: usePast ? pastRankText(past, k, f.score, f.max) : (f.rank != null ? `${f.rank}位 / ${f.rankN}人` : ''),
+    };
+  });
+}
+
+export function JuniorReportSheet({ stats, statsList, row, devs3, refRates }: {
   stats: ExamStats; statsList: ExamStats[]; row: RowStat;
   /** 受験者みんなの三教科の偏差値（dev3List。何枚も印刷するときに1回だけ計算する） */
   devs3?: number[];
+  /** 中3の同じ問題の回の大問ごとの正解率（seniorRates）。問題が資料と違う教科の県平均の欄に出す */
+  refRates?: Partial<Record<SubjectKey, number[]>>;
 }) {
   const { exam } = stats;
   const r = row.r;
@@ -60,27 +139,10 @@ export function JuniorReportSheet({ stats, statsList, row, devs3 }: {
   now.k5 = now.k3;
   const points = pointsOf(now, prev?.stats ?? null, k3.mean);
   const past = pastOf(exam);
-  const pq = useMemo(() => pastQuestionCells(exam, past), [exam, past]);
-  // 資料をずらして使う教科（問題が違う教科）は、県平均の欄に塾内の正解率を出す
-  const own = (k: SubjectKey) => !!past && !pq?.[k] && pastModeOf(exam, past, k) === 'shift';
-  const showRef = !!pq || keys.some(own);
+  const qrows = useMemo(() => juniorQuestionRows(exam, row, refRates), [exam, row, refRates]);
   const devs = useMemo(() => devs3 ?? dev3List(stats), [devs3, stats]);
   const meanWord = anyOutside ? '県平均' : '平均';
-
-  // 県全体の得点の分布：資料を使う項目は県全体（中3）の分布、使わない項目はこの回の智翔館の受験者の分布
-  const dists = (['k3', ...keys] as StatKey[]).map((k) => {
-    const f = fig(k);
-    const usePast = !!past && pastUses(exam, past, k) && f.max === pastMax(past, k);
-    const vals = k === 'k3'
-      ? stats.rows.map((x) => x.total3).filter((v): v is number => v != null)
-      : stats.rows.map((x) => x.sub[k as SubjectKey]).filter((v): v is number => v != null);
-    return {
-      k, f, usePast,
-      bins: usePast ? pastDistBins(past!, k, f.score) : scoreBinsOf(vals, f.score, f.max, k === 'k3' ? 15 : 5),
-      n: usePast ? pastN(past!, k) : vals.length,
-      rank: usePast ? pastRankText(past, k, f.score, f.max) : (f.rank != null ? `${f.rank}位 / ${f.rankN}人` : ''),
-    };
-  });
+  const dists = useMemo(() => juniorDists(stats, row), [stats, row]);
 
   return (
     <article className="rs-sheet rs-jr">
@@ -90,7 +152,7 @@ export function JuniorReportSheet({ stats, statsList, row, devs3 }: {
           <header className="rs-head">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="rs-logo" src="/moshi/logo.png" alt="智翔館" />
-            <div className="rs-title">{REPORT_TITLE}</div>
+            <div className="rs-title">{JUNIOR_TEST_NAME}</div>
           </header>
           <div className="rs-ym">{exam.grade}　{ym(exam) || exam.name}</div>
           <dl className="rs-info rs-jr-info">
@@ -161,39 +223,28 @@ export function JuniorReportSheet({ stats, statsList, row, devs3 }: {
       <section className="rs-col">
         <div className="rs-pill rs-pill-blue rs-jr-pill">設問別得点</div>
         <table className="rs-q rs-jr-q">
-          <colgroup><col className="rs-q-c1" /><col /><col className="rs-q-c3" /><col className="rs-q-c3" /><col className="rs-q-c5" /><col className="rs-q-c6" />{showRef && <col className="rs-q-c6" />}<col className="rs-jr-q-g" /></colgroup>
-          <thead><tr><th>教科</th><th>大問・分野</th><th>配点</th><th>得点</th><th>得点率</th><th>{anyOutside ? '塾平均' : '平均'}</th>{showRef && <th>県平均</th>}<th>得点率グラフ</th></tr></thead>
+          <colgroup><col className="rs-q-c1" /><col /><col className="rs-q-c3" /><col className="rs-q-c3" /><col className="rs-q-c5" />{qrows.hasRef && <col className="rs-q-c6" />}<col className="rs-jr-q-g" /></colgroup>
+          <thead><tr><th>教科</th><th>大問・分野</th><th>配点</th><th>得点</th><th>得点率</th>{qrows.hasRef && <th>県平均</th>}<th>得点率グラフ</th></tr></thead>
           <tbody>
-            {keys.map((k) => subjectOf(exam, k).questions.map((q, i) => {
-              const taken = row.sub[k] != null;
-              const score = r.scores[k]?.[i];
-              const rate = taken ? (score ?? 0) / q.max : null;
-              const avg = stats.overall.sub[k] ? (stats.overall.questionMean[k][i] ?? 0) / q.max : null;
-              const low = rate != null && avg != null && rate < avg;
-              const n = subjectOf(exam, k).questions.length;
+            {qrows.rows.map((q) => {
+              const low = q.rate != null && q.ref != null && q.rate < q.ref;
               return (
-                <tr key={`${k}${i}`} className={i === 0 ? 'rs-q-first' : ''}>
-                  {i === 0 && <th rowSpan={n}>{SUBJECT_NAMES[k]}<small className="rs-jr-q-sum">{taken ? `${row.sub[k]}/${subjectMax(exam, k)}` : '未受験'}</small></th>}
-                  <td className="rs-q-topic">{i + 1}.{q.topic || `大問${i + 1}`}</td>
+                <tr key={`${q.k}${q.i}`} className={q.i === 0 ? 'rs-q-first' : ''}>
+                  {q.i === 0 && <th rowSpan={q.n}>{SUBJECT_NAMES[q.k]}<small className="rs-jr-q-sum">{q.taken ? `${row.sub[q.k]}/${subjectMax(exam, q.k)}` : '未受験'}</small></th>}
+                  <td className="rs-q-topic">{q.i + 1}.{q.topic || `大問${q.i + 1}`}</td>
                   <td>{q.max}</td>
-                  <td>{taken ? score ?? 0 : ''}</td>
-                  <td className={`rs-q-rate${low ? ' low' : ''}`}>{rate == null ? '' : `${Math.round(rate * 100)}%`}</td>
-                  <td>{avg == null ? '' : `${Math.round(avg * 100)}%`}</td>
-                  {showRef && (() => {
-                    if (own(k)) return <td>{avg == null ? '' : `${Math.round(avg * 100)}%`}</td>;
-                    const c = pq?.[k]?.[i];
-                    if (c === 'skip') return null;
-                    return <td rowSpan={c ? c.span : 1}>{c ? `${c.rate}%` : ''}</td>;
-                  })()}
+                  <td>{q.score ?? ''}</td>
+                  <td className={`rs-q-rate${low ? ' low' : ''}`}>{q.rate == null ? '' : `${Math.round(q.rate * 100)}%`}</td>
+                  {qrows.hasRef && q.cell !== 'skip' && <td rowSpan={q.cell.span}>{q.cell.text}</td>}
                   <td className="rs-jr-q-g">
                     <div className="rs-track rs-track-q">
-                      {rate != null && <div className="rs-tbar" style={{ width: `${Math.round(rate * 100)}%`, background: low ? '#e0675a' : '#5b9bd5' }} />}
-                      {avg != null && <b className="rs-tprev" style={{ left: `${Math.round(avg * 100)}%` }} />}
+                      {q.rate != null && <div className="rs-tbar" style={{ width: `${Math.round(q.rate * 100)}%`, background: low ? '#e0675a' : '#5b9bd5' }} />}
+                      {q.ref != null && <b className="rs-tprev" style={{ left: `${Math.round(q.ref * 100)}%` }} />}
                     </div>
                   </td>
                 </tr>
               );
-            }))}
+            })}
           </tbody>
         </table>
         <div className="rs-pill rs-pill-blue rs-jr-pill">教科のバランス<small className="rs-pill-note">満点に対する得点の割合</small></div>
@@ -207,7 +258,7 @@ export function JuniorReportSheet({ stats, statsList, row, devs3 }: {
           <figure key={d.k} className="rs-jd">
             <figcaption>
               <b>{DIST_NAME[d.k]}</b>
-              <span>{d.usePast ? '県平均' : '今回の平均'} {d.usePast ? f1(past!.mean[d.k]) : f1(d.k === 'k3' ? stats.overall.total3?.mean : stats.overall.sub[d.k as SubjectKey]?.mean)}点</span>
+              <span>{d.usePast ? '県平均' : '今回の平均'} {f1(d.mean)}点</span>
               {d.f.score != null && d.rank && <span className="rs-jd-me">{d.f.score}点：{d.usePast ? '県内' : '塾内'} {d.rank}</span>}
             </figcaption>
             <ScoreDist bins={d.bins} h={108} label={`${DIST_NAME[d.k]}の${d.usePast ? '県全体' : 'この回'}の得点の分布`} />
@@ -237,15 +288,11 @@ export function JuniorReportSheet({ stats, statsList, row, devs3 }: {
 
       <footer className="rs-foot">
         {anyOutside
-          ? `平均点・偏差値は${exam.outside?.source || '県全体の模試'}の平均点・標準偏差で換算した参考値（中3と同じ基準。偏差値は25.0〜75.0）。順位（塾内）・設問別の塾平均・偏差値の分布は、この回を受けた智翔館の${exam.grade}生（三教科 ${k3.rankN}人）。`
+          ? `平均点・偏差値は県全体の模試の平均点・標準偏差で換算した参考値（偏差値は25.0〜75.0）。順位（塾内）・偏差値の分布は、この回を受けた智翔館の${exam.grade}生（三教科 ${k3.rankN}人）。`
           : `平均点・偏差値・順位・分布は、この回を受けた智翔館の${exam.grade}生の中でのもの（三教科 ${k3.rankN}人）。`}
-        得点率が平均より低い設問は赤（得点率グラフの縦線は塾平均）。{prev && `前回は${prev.name}。`}
-        {past && `県内順位（推定）・県全体の得点の分布は、同じ問題を${pastWhen(past)}に県全体で受けた中3生${pastN(past, 'k3')}人（${past.label}）の集計による目安。${pq ? `設問別の県平均は${past.questionsSource}。` : ''}`}
-        {past && (() => {
-          const self = keys.filter((k) => !pastUses(exam, past, k));
-          return self.length ? `${self.map((k) => SUBJECT_NAMES[k]).join('・')}は問題が資料と違うので、平均点・偏差値・分布はこの回の智翔館の受験者のもの。` : '';
-        })()}
-        {past && shiftNote(exam, past)}
+        {qrows.hasRef && '得点率が県平均より低い設問は赤（得点率グラフの縦線は県平均）。'}
+        {past && '県内順位（推定）は、県全体の得点の分布から出した目安。'}
+        {prev && `前回は${prev.name}。`}
       </footer>
     </article>
   );

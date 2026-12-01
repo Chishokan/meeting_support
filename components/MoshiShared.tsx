@@ -7,7 +7,7 @@
 import { SkTable } from '@/components/Skeleton';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { CAMPUS_NAMES, JUNIOR_GRADES, SUBJECT_KEYS, campusInfo, isJuniorGrade, round1, sortExams, type KenitsuExam, type KenitsuResult, type MoshiExam, type MoshiResult } from '@/lib/moshi/model';
+import { CAMPUS_NAMES, JUNIOR_GRADES, SUBJECT_KEYS, campusInfo, isJuniorGrade, juniorTestName, round1, sortExams, type KenitsuExam, type KenitsuResult, type MoshiExam, type MoshiResult } from '@/lib/moshi/model';
 import { MOSHI_DEPTS } from '@/lib/moshi/access';
 import { withPastRules } from '@/lib/moshi/pastData';
 import { refJudgeLines, referenceUpTo } from '@/lib/moshi/reference';
@@ -60,7 +60,9 @@ export type MoshiState =
  */
 function prepareExam(e: MoshiExam): MoshiExam {
   const ref = referenceUpTo(e.date);
-  return { ...withPastRules(e), refJudges: ref ? refJudgeLines(ref) : [], refJudgeSource: ref?.label ?? '' };
+  // 中1・中2の回は「特待生選抜テスト」の名前で出す（模試の設定で保存すると、この名前で保存される）
+  const name = isJuniorGrade(e.grade) ? juniorTestName(e.name) : e.name;
+  return { ...withPastRules(e), name, refJudges: ref ? refJudgeLines(ref) : [], refJudgeSource: ref?.label ?? '' };
 }
 
 /** 中3の画面に出す回（中1・中2の回は除く。中1・中2の成績入力は /moshi/junior）。 */

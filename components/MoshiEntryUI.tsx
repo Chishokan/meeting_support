@@ -50,7 +50,7 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
   const results = state.status === 'ready' ? state.results : [];
   const { exam, examId, campus, pickExam, pickCampus } = useExamCampus(exams, { allowAll: false });
   const keys = useMemo(() => (exam ? examKeys(exam) : [...SUBJECT_KEYS]), [exam]);
-  const pageTitle = junior ? '本番レベル模試（中1・中2）｜成績入力' : '本番レベル模試｜成績入力';
+  const pageTitle = junior ? '特待生選抜テスト（中1・中2）｜成績入力' : '本番レベル模試｜成績入力';
 
   const [view, setView] = useState<View>('scores');
   const [subj, setSubj] = useState<SubjectKey | 'all'>('all');
@@ -419,7 +419,7 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
           {junior && state.status === 'ready' && !exams.length
             ? (
               <div className="ms-note">
-                <p>{grade}の本番レベル模試の回がまだありません。</p>
+                <p>{grade}の特待生選抜テストの回がまだありません。</p>
                 <p>{baseExam ? `上の［＋ ${grade}の回を作る］で、中3の回「${baseExam.name}」をもとに作れます（国語・英語・数学の大問・配点と偏差値の基準を写します）。` : '先に中3の回を「模試の設定」で作ってください。'}</p>
               </div>
             )
