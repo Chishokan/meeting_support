@@ -1170,6 +1170,103 @@ a.ai-source:hover { background: #e2ecf6; }
   border-top: 1px dashed var(--line); padding-top: 7px;
 }
 
+/* ダッシュボードの要項の週間カレンダー（components/YokoWeek.tsx）。
+   上の段＝7日の日付、下の段＝要項ごとの講座の帯。帯の色：実施中＝緑、実施予定＝橙、この週に終わった回＝灰。
+   列の区切り線と今日の列の色は、各段の背景に描く（--t＝今日の列。0〜6、今日が無い週は -1）。 */
+.wk { --wk-line: #e6eaef; --wk-today: #fff7e0; }
+.wk-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; font-size: 12.5px; }
+.wk-nav button {
+  font: inherit; font-size: 12px; color: var(--navy); background: #fff; border: 1px solid #cdd8e3;
+  border-radius: 999px; padding: 3px 12px; cursor: pointer;
+}
+.wk-nav button:disabled { color: #b5bdc6; border-color: #e3e7ec; cursor: default; }
+.wk-range { font-weight: 700; color: #2a2f36; font-variant-numeric: tabular-nums; }
+.wk-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #8a94a0; }
+.wk-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
+.wk-legend i.now { background: #cdebd9; } .wk-legend i.soon { background: #fbe0bd; } .wk-legend i.done { background: #e3e6ea; }
+
+.wk-head {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line); border-radius: 8px 8px 0 0; background: #f7f9fb;
+}
+.wk-day {
+  display: flex; align-items: baseline; gap: 4px; padding: 6px 9px; font-size: 12px; color: #556;
+  border-left: 1px solid var(--wk-line); font-variant-numeric: tabular-nums;
+}
+.wk-day:first-child { border-left: 0; }
+.wk-day b { font-size: 13px; color: #2a2f36; }
+.wk-day.sat span { color: #2563eb; } .wk-day.sun span { color: #dc2626; }
+.wk-day.past b, .wk-day.past span { opacity: .55; }
+.wk-day.today { background: #ffefc2; }
+.wk-day.today b { color: #a4620f; }
+.wk-day em { margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 700; color: #a4620f; }
+
+.wk-body { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; overflow: hidden; }
+.wk-empty { margin: 0; padding: 14px 12px; font-size: 13px; color: #8a94a0; }
+.wk-group + .wk-group { border-top: 1px solid var(--line); }
+.wk-group-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 9px 10px 4px; }
+.wk-group-title { font-size: 13.5px; color: #2a2f36; }
+.wk-group-meta { font-size: 11.5px; color: #8a94a0; font-variant-numeric: tabular-nums; }
+.wk-detail {
+  margin-left: auto; font: inherit; font-size: 11.5px; color: var(--navy); background: none;
+  border: 1px solid #cdd8e3; border-radius: 6px; padding: 2px 10px; cursor: pointer;
+}
+.wk-whole { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 0 10px 4px; font-size: 11.5px; }
+.wk-whole-label { font-weight: 700; color: #8a94a0; }
+.wk-fee { white-space: nowrap; }
+.wk-fee i { font-style: normal; color: #667; margin-right: 3px; }
+.wk-fee b { color: #2a2f36; }
+
+.wk-lanes { list-style: none; margin: 0; padding: 2px 0 6px; }
+.wk-lane {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  background-image:
+    linear-gradient(to right,
+      transparent calc(100% / 7 * var(--t)), var(--wk-today) calc(100% / 7 * var(--t)),
+      var(--wk-today) calc(100% / 7 * (var(--t) + 1)), transparent calc(100% / 7 * (var(--t) + 1))),
+    repeating-linear-gradient(to right,
+      transparent 0, transparent calc(100% / 7 - 1px), var(--wk-line) calc(100% / 7 - 1px), var(--wk-line) calc(100% / 7));
+}
+.wk-bar {
+  grid-row: 1; grid-column: var(--s) / var(--e); margin: 2px 3px; border-radius: 6px;
+  background: #e7f4ed; border-left: 3px solid #4f9a73;
+}
+.wk-bar.soon { background: #fdf1e3; border-left-color: #d08a2c; }
+.wk-bar.done { background: #f1f3f5; border-left-color: #b5bdc6; }
+.wk-bar.cut-start { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-style: dotted; }
+.wk-bar.cut-end { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.wk-text {
+  grid-row: 1; grid-column: var(--s) / var(--e); position: relative; min-width: 0;
+  display: flex; flex-direction: column; gap: 1px; padding: 6px 9px 6px 12px;
+  font-size: 12px; line-height: 1.45; color: #2a2f36; overflow-wrap: anywhere;
+}
+.wk-text.done { color: #8a94a0; }
+.wk-text.done .wk-fee b { color: #8a94a0; }
+.wk-dates { display: none; }
+.wk-name { font-size: 12.5px; }
+.wk-when { font-size: 11px; color: #8a94a0; font-variant-numeric: tabular-nums; }
+.wk-fees { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.wk-text .wk-fee { white-space: normal; }        /* 帯が細いとき（1日の帯）は区分の途中で折り返す */
+.wk-text .wk-fee b { white-space: nowrap; }      /* 金額は折り返さない */
+.wk-card { padding: 4px 10px 12px; }
+.wk-card .yq-card { border: 1px solid var(--line); }
+
+/* スマホ：列が細いので、帯は細い線にして、講座の日付・名前・金額をその下に全幅で出す（講座ごとに1段）。 */
+@media (max-width: 640px) {
+  .wk-legend { margin-left: 0; width: 100%; }
+  .wk-day { flex-direction: column; align-items: center; gap: 0; padding: 4px 0; font-size: 10.5px; }
+  .wk-day b { font-size: 11.5px; }
+  .wk-day em { display: none; }
+  .wk-group-head { padding: 8px 8px 2px; }
+  .wk-whole { padding: 0 8px 4px; }
+  .wk-bar { height: 6px; margin: 6px 2px 0; border-left-width: 0; border-radius: 3px; background: #7cc09b; }
+  .wk-bar.soon { background: #e9a95a; }
+  .wk-bar.done { background: #c8ced5; }
+  .wk-bar.cut-start, .wk-bar.cut-end { margin-left: 0; margin-right: 0; }
+  .wk-text { grid-row: 2; grid-column: 1 / -1; padding: 3px 8px 6px; background: #fff; }
+  .wk-dates { display: inline; font-size: 11px; font-weight: 700; color: #556; }
+}
+
 .iqa-err code {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12px; background: #fff; border: 1px solid #f0cfc8; border-radius: 4px; padding: 1px 5px;
