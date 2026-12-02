@@ -14,6 +14,7 @@ export type YokoItemView = {
   name: string;
   when: string;
   startYmd: string | null;
+  spans?: { start: string; end: string }[]; // 実施する期間（ダッシュボードの週カレンダーで使う）
   fees: YokoFeeView[];
 };
 
@@ -27,6 +28,8 @@ export type YokoCardData = {
   wholeFees: YokoFeeView[];
   kind: '実施中' | '開始間近' | 'テスト表示';
   daysUntilStart: number | null;
+  startYmd?: string | null;
+  endYmd?: string | null;
 };
 
 export function yokoChip(card: YokoCardData): { text: string; cls: string } {

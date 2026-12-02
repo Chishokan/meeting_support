@@ -4,7 +4,8 @@ import { SkLines } from '@/components/Skeleton';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { STAFF } from '@/lib/core/staff';
-import YokoCard, { type YokoCardData } from '@/components/YokoCard';
+import type { YokoCardData } from '@/components/YokoCard';
+import YokoWeek from '@/components/YokoWeek';
 import MinutesDetail from '@/components/MinutesDetail';
 import {
   draftForNext,
@@ -63,9 +64,8 @@ const MAX_SHOWN_CASES = 6;
 const MAX_SHOWN_PROGRESS = 8;
 // 1枚のカードに出す進捗項目の件数（超えた分は「他N件」）。
 const MAX_SHOWN_PROGRESS_ITEMS = 4;
-// ダッシュボードに出す直近の議事録・要項カードの件数。
+// ダッシュボードに出す直近の議事録の件数。（要項は週間カレンダーで、その週の分をすべて出す）
 const MAX_SHOWN_MINUTES = 5;
-const MAX_SHOWN_YOKO = 4;
 // 事前共有事項のカード件数。協議・決裁は会議で扱うので、報告より前に出す。
 const MAX_SHOWN_SHARE = 6;
 // 部門会議の事前共有のカード件数（今日 → これから → 議事録待ちの順）。
@@ -473,11 +473,8 @@ export default function DashboardUI({
           {!loading && aiOk && <> 要項についての質問は<Link href="/ai">智翔館AI</Link>でできます。</>}
         </p>
       ) : (
-        <div className="iqa-cards">
-          {yoko.slice(0, MAX_SHOWN_YOKO).map((c) => (
-            <YokoCard key={c.file} card={c} compact />
-          ))}
-        </div>
+        // 週間カレンダー風：上に1週間の日付、下段に実施中・実施予定の講座の帯（講座名と金額）。components/YokoWeek.tsx
+        <YokoWeek cards={yoko} />
       )}
     </div>
   );

@@ -18,6 +18,7 @@
 
 import type { KnowledgeDoc } from './core/knowledgeDocs';
 import { jstDate } from './core/companyKnowledge';
+import { scheduleSpans, type Span } from './yokoWeek';
 
 /** 「まもなく実施」とみなす日数。開始がこの日数以内ならカードを出す。 */
 export const SOON_DAYS = 30;
@@ -42,6 +43,7 @@ export type YokoItem = {
   name: string;
   when: string;              // 「9/12〜10/17」「10/18」「未定」
   startYmd: string | null;
+  spans: Span[];             // 実施する期間（ダッシュボードの週カレンダーの帯。「・」で並んだ日は別々の帯）
   fees: YokoFee[];           // 講座ごとに値段が分かれているときだけ入る
 };
 
@@ -176,19 +178,20 @@ export function docGrades(body: string): string {
  * 見出しが講座名のこともあれば校舎名のこともある（春期は校舎ごとに日程が違う）。
  * どちらでも「いつ始まるか」を出したいので、書かれている見出しをそのまま名前にする。
  */
-function splitContents(body: string): { name: string; dates: string[]; rawWhen: string }[] {
+function splitContents(body: string): { name: string; dates: string[]; rawWhen: string; spans: Span[] }[] {
   const sec = sectionOf(body, '実施内容');
   if (!sec) return [];
   // 年が書かれていない「日程：」行のために、要項の中で最初に出てくる年を控えておく。
   const firstYear = /(\d{4})年/.exec(body)?.[1];
 
-  const out: { name: string; dates: string[]; rawWhen: string }[] = [];
+  const out: { name: string; dates: string[]; rawWhen: string; spans: Span[] }[] = [];
   let cur: { name: string; lines: string[] } | null = null;
   const push = () => {
     if (!cur) return;
     const text = cur.lines.join('\n');
-    const { dates, raw } = datesInSchedule(text, firstYear ? Number(firstYear) : undefined);
-    out.push({ name: cur.name.trim(), dates, rawWhen: raw });
+    const year = firstYear ? Number(firstYear) : undefined;
+    const { dates, raw } = datesInSchedule(text, year);
+    out.push({ name: cur.name.trim(), dates, rawWhen: raw, spans: scheduleSpans(text, year) });
   };
 
   for (const line of sec.split('\n')) {
@@ -563,6 +566,7 @@ export function buildCard(doc: KnowledgeDoc, kind: YokoCard['kind'], daysUntilSt
     name: c.name,
     when: whenText(c.dates, c.rawWhen),
     startYmd: c.dates[0] ?? null,
+    spans: c.spans,
     // 「STEP01〜04」のまとめ書きと個別の行が同じ講座に当たることがある。
     // 同じ区分・同じ金額は1つにまとめる。
     fees: perItem[i].filter(
