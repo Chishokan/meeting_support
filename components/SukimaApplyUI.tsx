@@ -212,7 +212,7 @@ export default function SukimaApplyUI({ liffId, devMode }: { liffId: string; dev
               <p className="skm-lead">{SUKIMA_COPY.lead}</p>
               <dl className="skm-terms">
                 <dt>時給</dt><dd>{SUKIMA_COPY.wage}（{SUKIMA_COPY.transport}）</dd>
-                <dt>時間</dt><dd>{SUKIMA_COPY.length}。下校の時間に合わせて配ります</dd>
+                <dt>時間</dt><dd>{SUKIMA_COPY.length}（1時間単位）。下校の時間に合わせて配ります。{SUKIMA_COPY.lightWork}</dd>
                 <dt>場所</dt><dd>佐世保市内の中学校・小学校の校門前</dd>
               </dl>
             </section>
