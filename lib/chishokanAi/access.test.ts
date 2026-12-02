@@ -15,7 +15,8 @@ test('使えるのは太田先生・瀬戸山先生と管理部門の方だけ',
   assert.ok(canUseChishokanAi({ name: '在津 英晟', campus: '高等部' }));
   assert.equal(canUseChishokanAi({ name: '在津太郎', campus: '高等部' }), false);
   assert.ok(canUseChishokanAi({ name: '宮本珠里', campus: '' })); // スタッフ（部門なし）でも名前で
-  assert.equal(canUseChishokanAi({ name: '安東瑞輝', campus: '小中等部' }), false);
+  assert.ok(canUseChishokanAi({ name: '安東瑞輝', campus: '小中等部' }));
+  assert.equal(canUseChishokanAi({ name: '池田貴光', campus: '小中等部' }), false);
   assert.equal(canUseChishokanAi({ name: '福元崇恭', campus: 'RED個別' }), false);
   assert.equal(canUseChishokanAi({ name: '', campus: '' }), false);
   assert.equal(canUseChishokanAi(null), false);
