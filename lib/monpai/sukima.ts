@@ -32,8 +32,11 @@ export const SUKIMA_COPY = {
   title: 'スキマバイト｜校門前のチラシ配布',
   lead: '下校の時間に、中学校・小学校の校門の前で、塾のチラシを手渡しするお仕事です。1回だけでも応募できます。',
   wage: '時給1,087円',
-  transport: '交通費は規定により支給',
-  length: '1回30分〜1時間ほど',
+  // 移動費・通勤費は毎回プラス100円を必ず支給する（人事、2026-12-02）
+  transport: '移動費・通勤費として毎回100円をプラス支給',
+  // 勤務は1時間単位（人事、2026-12-02）。配布が早く終わったときは、残りの時間で清掃などの軽作業をしてもらう
+  length: '1回1時間',
+  lightWork: '早く配り終わったときは、残りの時間で教室の清掃などの軽作業をお願いします',
   contact: '応募のあと、担当から採用LINEのトークで連絡します（受付：平日10:00〜17:00、1日以内に返信）。',
   lineId: '@271yqsvj',
   lineAddUrl: 'https://line.me/R/ti/p/@271yqsvj',
@@ -248,6 +251,7 @@ export function confirmMessage(name: string, entries: Pick<SukimaEntry, 'date' |
     `${normName(name)}さん、門配スキマバイトへの応募ありがとうございます。次の回をお願いすることになりました。`,
     ...entries.map((e) => `・${slotLine(e)} 校門前`),
     '',
+    `勤務は${SUKIMA_COPY.length}です（${SUKIMA_COPY.lightWork}）。`,
     '当日の集合場所と持ち物は、前日までにこのトークでお知らせします。',
     '配り終わったら、スタッフ用の画面から配った部数を報告してください。',
     `${staffLoginUrl}`,
@@ -307,7 +311,7 @@ export function lineBroadcastText(slots: SukimaSlot[], max = 5): string {
     '',
     '下校の時間に、中学校・小学校の校門の前で、塾のチラシを手渡しするお仕事です。',
     `・${SUKIMA_COPY.wage}（${SUKIMA_COPY.transport}）`,
-    `・${SUKIMA_COPY.length}`,
+    `・${SUKIMA_COPY.length}（1時間単位）。${SUKIMA_COPY.lightWork}`,
     '・1回だけでもOK。空いている日を選べます',
     ...(shown.length ? ['', '▼ 近いうちの回', ...shown.map((s) => `${dayLabel(s.date)} ${timeLabel(s.time)} ${s.district}・${s.school}`)] : []),
     ...(slots.length > shown.length ? [`ほか${slots.length - shown.length}回`] : []),
@@ -321,7 +325,7 @@ export function lineBroadcastText(slots: SukimaSlot[], max = 5): string {
 export function lineReplyText(liffUrl: string): string {
   return [
     'スキマバイト（校門前のチラシ配布）の募集です。',
-    `${SUKIMA_COPY.wage}・${SUKIMA_COPY.length}。1回だけでも応募できます。`,
+    `${SUKIMA_COPY.wage}（${SUKIMA_COPY.transport}）・${SUKIMA_COPY.length}。1回だけでも応募できます。`,
     '',
     '▼ 募集中の日にちを見て応募する',
     liffUrl,
