@@ -1170,101 +1170,144 @@ a.ai-source:hover { background: #e2ecf6; }
   border-top: 1px dashed var(--line); padding-top: 7px;
 }
 
-/* ダッシュボードの要項の週間カレンダー（components/YokoWeek.tsx）。
-   上の段＝7日の日付、下の段＝要項ごとの講座の帯。帯の色：実施中＝緑、実施予定＝橙、この週に終わった回＝灰。
-   列の区切り線と今日の列の色は、各段の背景に描く（--t＝今日の列。0〜6、今日が無い週は -1）。 */
-.wk { --wk-line: #e6eaef; --wk-today: #fff7e0; }
-.wk-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; font-size: 12.5px; }
-.wk-nav button {
+/* ダッシュボードの要項（components/YokoSchedule.tsx・YokoMonth.tsx・YokoAgenda.tsx・YokoParts.tsx）。
+   ［カレンダー］［予定リスト］の切り替え、月のカレンダー（マスに時間と講座名、日付を押すと右に中身）、予定リスト。
+   部門の色は YokoParts.tsx の DEPT_COLORS から CSS 変数（--fg 文字・--bg 背景・--dot 点）で渡す。 */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ys { display: flex; flex-direction: column; gap: 12px; }
+.ys-switch { display: inline-flex; align-self: flex-start; border: 1px solid #cdd8e3; border-radius: 999px; padding: 3px; background: #f7f9fb; }
+.ys-switch button {
+  font: inherit; font-size: 12.5px; font-weight: 700; color: #4b5563; background: none; border: 0; border-radius: 999px;
+  padding: 6px 16px; cursor: pointer; min-height: 32px;
+}
+.ys-switch button[aria-selected="true"] { color: #fff; background: var(--navy); }
+
+.yc-chip {
+  display: inline-block; font-size: 11px; font-weight: 700; color: var(--fg); background: var(--bg);
+  border-radius: 999px; padding: 2px 8px; white-space: nowrap; align-self: start;
+}
+.yc-fees { display: flex; flex-direction: column; gap: 1px; }
+.yc-fee { display: flex; justify-content: space-between; gap: 10px; }
+.yc-fee span { color: #5b6673; }
+.yc-fee b { white-space: nowrap; color: #2a2f36; }
+.yc-fee-note { font-size: 11px; color: #5b6673; }
+.yc-fee-none { font-size: 12px; color: #5b6673; }
+
+/* カレンダー */
+.yc { display: flex; flex-direction: column; gap: 10px; }
+.yc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.yc-nav {
   font: inherit; font-size: 12px; color: var(--navy); background: #fff; border: 1px solid #cdd8e3;
-  border-radius: 999px; padding: 3px 12px; cursor: pointer;
+  border-radius: 999px; padding: 4px 12px; cursor: pointer;
 }
-.wk-nav button:disabled { color: #b5bdc6; border-color: #e3e7ec; cursor: default; }
-.wk-range { font-weight: 700; color: #2a2f36; font-variant-numeric: tabular-nums; }
-.wk-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #8a94a0; }
-.wk-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
-.wk-legend i.now { background: #cdebd9; } .wk-legend i.soon { background: #fbe0bd; } .wk-legend i.done { background: #e3e6ea; }
+.yc-nav:hover:not(:disabled) { background: #f5f8fb; }
+.yc-nav:disabled { color: #b5bdc6; border-color: #e3e7ec; cursor: default; }
+.yc-month { font-size: 15px; font-weight: 700; min-width: 7.5em; text-align: center; }
+.yc-legend { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: #5b6673; }
+.yc-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.yc-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.yc-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.yc-grid { flex: 999 1 620px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.yc-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.yc-row:last-child { border-bottom: 0; }
+.yc-head { background: #f7f9fb; }
+.yc-head span { padding: 6px 8px; font-size: 12px; font-weight: 700; color: #5b6673; }
+.yc-head .sat { color: #1d5fbf; } .yc-head .sun { color: #c62828; }
+.yc-cell {
+  font: inherit; min-height: 128px; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: stretch;
+  text-align: left; padding: 6px; border: 0; border-left: 1px solid var(--line); background: #fff; cursor: pointer; color: inherit;
+}
+.yc-cell:first-child { border-left: 0; }
+.yc-cell:hover { background: #f5f8fb; }
+.yc-cell.out { background: #f7f9fb; }
+.yc-cell.today { background: #fff7e0; }
+.yc-cell.sel { background: #eaf2fb; box-shadow: inset 0 0 0 2px var(--navy); }
+.yc-num { font-size: 12.5px; font-weight: 700; display: flex; align-items: baseline; gap: 4px; }
+.yc-cell.sat .yc-num { color: #1d5fbf; } .yc-cell.sun .yc-num { color: #c62828; }
+.yc-cell.out .yc-num { color: #9aa3ad; }
+.yc-num em { font-style: normal; font-size: 10px; color: #a4620f; }
+.yc-ev {
+  display: flex; flex-direction: column; min-width: 0; font-size: 11px; line-height: 1.35;
+  color: var(--fg); background: var(--bg); border-radius: 4px; padding: 2px 5px;
+}
+.yc-cell.past .yc-ev { color: #5b6673; background: #f1f3f5; }
+.yc-ev-time { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yc-ev-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yc-more { font-size: 11px; font-weight: 700; color: var(--navy); padding-left: 2px; }
+.yc-dots { display: none; }
+.yc-panel {
+  flex: 1 1 300px; max-width: 400px; min-width: 0; display: flex; flex-direction: column; gap: 10px;
+  border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: #fbfcfd;
+}
+/* PC：講座の多い日（年末は1日9講座）でもページが縦に伸びすぎないよう、右の欄の中だけスクロールする */
+@media (min-width: 641px) { .yc-panel { max-height: 760px; overflow-y: auto; } }
+.yc-panel-head { display: flex; align-items: baseline; gap: 8px; }
+.yc-panel-head b { font-size: 15px; }
+.yc-panel-head span { font-size: 12px; color: #5b6673; }
+.yc-empty { margin: 0; font-size: 13px; color: #5b6673; }
+.yc-detail { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.yc-detail-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.yc-detail-card { font-size: 11.5px; color: #5b6673; }
+.yc-detail-name { font-size: 14px; line-height: 1.45; }
+.yc-dl { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 3px 8px; margin: 2px 0 0; font-size: 12.5px; }
+.yc-dl dt { color: #5b6673; }
+.yc-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.yc-raw { display: block; font-size: 11px; color: #5b6673; }
+.yc-link { align-self: flex-start; font: inherit; font-size: 12px; color: var(--navy); background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; }
+.yc-detail .yq-card { margin-top: 4px; border: 1px solid var(--line); }
 
-.wk-head {
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
-  border: 1px solid var(--line); border-radius: 8px 8px 0 0; background: #f7f9fb;
+/* 予定リスト */
+.ya { display: flex; flex-direction: column; gap: 12px; }
+.ya-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.ya-search {
+  display: flex; align-items: center; gap: 8px; flex: 1 1 260px; max-width: 380px; min-height: 40px;
+  border: 1px solid #cdd8e3; border-radius: 8px; padding: 0 10px; color: #5b6673; background: #fff;
 }
-.wk-day {
-  display: flex; align-items: baseline; gap: 4px; padding: 6px 9px; font-size: 12px; color: #556;
-  border-left: 1px solid var(--wk-line); font-variant-numeric: tabular-nums;
+.ya-search input { flex: 1; min-width: 0; border: 0; outline: none; font: inherit; font-size: 13.5px; background: transparent; }
+.ya-search:focus-within { border-color: var(--navy); }
+.ya-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.ya-filters button {
+  font: inherit; font-size: 12.5px; font-weight: 700; min-height: 34px; padding: 4px 14px; cursor: pointer;
+  border: 1px solid #cdd8e3; border-radius: 999px; background: #fff;
 }
-.wk-day:first-child { border-left: 0; }
-.wk-day b { font-size: 13px; color: #2a2f36; }
-.wk-day.sat span { color: #2563eb; } .wk-day.sun span { color: #dc2626; }
-.wk-day.past b, .wk-day.past span { opacity: .55; }
-.wk-day.today { background: #ffefc2; }
-.wk-day.today b { color: #a4620f; }
-.wk-day em { margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 700; color: #a4620f; }
+.ya-count { margin-left: auto; font-size: 12px; color: #5b6673; }
+.ya-empty { margin: 0; padding: 10px 2px; font-size: 13px; color: #5b6673; }
+.ya-week { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.ya-week-head { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; background: #f7f9fb; border-bottom: 1px solid var(--line); }
+.ya-week-head b { font-size: 13.5px; color: var(--navy); }
+.ya-week-head span { font-size: 12px; color: #5b6673; }
+.ya-row {
+  display: grid; grid-template-columns: 136px 96px minmax(0, 1fr) minmax(220px, 300px); gap: 12px; align-items: start;
+  padding: 10px 12px; border-bottom: 1px solid #eef0f3;
+}
+.ya-row:last-child { border-bottom: 0; }
+.ya-row:hover { background: #f7fafd; }
+.ya-date { display: flex; flex-direction: column; gap: 2px; }
+.ya-date b { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.ya-time { font-size: 12px; color: #2a2f36; font-variant-numeric: tabular-nums; }
+.ya-now { align-self: flex-start; font-size: 10.5px; font-weight: 700; color: #1f5f3f; background: #dff3e7; border-radius: 4px; padding: 1px 6px; }
+.ya-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ya-name b { font-size: 14px; line-height: 1.45; }
+.ya-name span { font-size: 11.5px; color: #5b6673; }
+.ya-fees { font-size: 13px; }
 
-.wk-body { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; overflow: hidden; }
-.wk-empty { margin: 0; padding: 14px 12px; font-size: 13px; color: #8a94a0; }
-.wk-group + .wk-group { border-top: 1px solid var(--line); }
-.wk-group-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 9px 10px 4px; }
-.wk-group-title { font-size: 13.5px; color: #2a2f36; }
-.wk-group-meta { font-size: 11.5px; color: #8a94a0; font-variant-numeric: tabular-nums; }
-.wk-detail {
-  margin-left: auto; font: inherit; font-size: 11.5px; color: var(--navy); background: none;
-  border: 1px solid #cdd8e3; border-radius: 6px; padding: 2px 10px; cursor: pointer;
-}
-.wk-whole { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 0 10px 4px; font-size: 11.5px; }
-.wk-whole-label { font-weight: 700; color: #8a94a0; }
-.wk-fee { white-space: nowrap; }
-.wk-fee i { font-style: normal; color: #667; margin-right: 3px; }
-.wk-fee b { color: #2a2f36; }
-
-.wk-lanes { list-style: none; margin: 0; padding: 2px 0 6px; }
-.wk-lane {
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
-  background-image:
-    linear-gradient(to right,
-      transparent calc(100% / 7 * var(--t)), var(--wk-today) calc(100% / 7 * var(--t)),
-      var(--wk-today) calc(100% / 7 * (var(--t) + 1)), transparent calc(100% / 7 * (var(--t) + 1))),
-    repeating-linear-gradient(to right,
-      transparent 0, transparent calc(100% / 7 - 1px), var(--wk-line) calc(100% / 7 - 1px), var(--wk-line) calc(100% / 7));
-}
-.wk-bar {
-  grid-row: 1; grid-column: var(--s) / var(--e); margin: 2px 3px; border-radius: 6px;
-  background: #e7f4ed; border-left: 3px solid #4f9a73;
-}
-.wk-bar.soon { background: #fdf1e3; border-left-color: #d08a2c; }
-.wk-bar.done { background: #f1f3f5; border-left-color: #b5bdc6; }
-.wk-bar.cut-start { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-style: dotted; }
-.wk-bar.cut-end { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.wk-text {
-  grid-row: 1; grid-column: var(--s) / var(--e); position: relative; min-width: 0;
-  display: flex; flex-direction: column; gap: 1px; padding: 6px 9px 6px 12px;
-  font-size: 12px; line-height: 1.45; color: #2a2f36; overflow-wrap: anywhere;
-}
-.wk-text.done { color: #8a94a0; }
-.wk-text.done .wk-fee b { color: #8a94a0; }
-.wk-dates { display: none; }
-.wk-name { font-size: 12.5px; }
-.wk-when { font-size: 11px; color: #8a94a0; font-variant-numeric: tabular-nums; }
-.wk-fees { display: flex; flex-wrap: wrap; gap: 0 10px; }
-.wk-text .wk-fee { white-space: normal; }        /* 帯が細いとき（1日の帯）は区分の途中で折り返す */
-.wk-text .wk-fee b { white-space: nowrap; }      /* 金額は折り返さない */
-.wk-card { padding: 4px 10px 12px; }
-.wk-card .yq-card { border: 1px solid var(--line); }
-
-/* スマホ：列が細いので、帯は細い線にして、講座の日付・名前・金額をその下に全幅で出す（講座ごとに1段）。 */
+/* スマホ：カレンダーはマスに講座の数を点で出し、中身はカレンダーの下に。予定リストは1件を縦に積む。 */
 @media (max-width: 640px) {
-  .wk-legend { margin-left: 0; width: 100%; }
-  .wk-day { flex-direction: column; align-items: center; gap: 0; padding: 4px 0; font-size: 10.5px; }
-  .wk-day b { font-size: 11.5px; }
-  .wk-day em { display: none; }
-  .wk-group-head { padding: 8px 8px 2px; }
-  .wk-whole { padding: 0 8px 4px; }
-  .wk-bar { height: 6px; margin: 6px 2px 0; border-left-width: 0; border-radius: 3px; background: #7cc09b; }
-  .wk-bar.soon { background: #e9a95a; }
-  .wk-bar.done { background: #c8ced5; }
-  .wk-bar.cut-start, .wk-bar.cut-end { margin-left: 0; margin-right: 0; }
-  .wk-text { grid-row: 2; grid-column: 1 / -1; padding: 3px 8px 6px; background: #fff; }
-  .wk-dates { display: inline; font-size: 11px; font-weight: 700; color: #556; }
+  .yc-legend { margin-left: 0; width: 100%; }
+  .yc-head span { padding: 4px 0; text-align: center; font-size: 11px; }
+  .yc-cell { min-height: 54px; padding: 4px 2px; align-items: center; }
+  .yc-num { font-size: 12px; }
+  .yc-num em { display: none; }
+  .yc-ev, .yc-more { display: none; }
+  .yc-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+  .yc-dots i { width: 6px; height: 6px; border-radius: 50%; }
+  .yc-dots b { font-size: 9.5px; color: #5b6673; }
+  .yc-panel { max-width: none; flex-basis: 100%; }
+  .ya-count { margin-left: 0; }
+  .ya-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+  .ya-date { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .ya-name, .ya-fees { grid-column: 1 / -1; }
+  .ya-fees { border-top: 1px solid #eef0f3; padding-top: 6px; }
 }
 
 .iqa-err code {
