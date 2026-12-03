@@ -200,7 +200,23 @@ export function shortDate(date: string): string {
 // ★議事録の見出しは lib/deptMinutesTemplate.ts の MINUTES_SECTIONS と対になっている。
 //   見出しの切り出しは lib/deptMinutesDraft.ts の draftForNext() で行い、ここには文字列だけを渡す。
 
-export type CarryDecision = { title: string; owner: string; due: string };
+export type CarryDecision = { title: string; owner: string; due: string; detail?: string; reason?: string };
+
+// 前回の議題（事前共有の「今回の議題」）を、次回の「今回の議題」にそのまま写す部門。
+// 週礼のように毎回同じ流れ（①生徒数 ②KKTS …）で進める会議は、前回の議題を直すほうが早い。
+// 固定のひな形を持たないのは、議題の流れが変わったときにアプリを直さずに済むようにするため。
+// ★部門を増やすときはここに足す。
+export const REPEAT_AGENDA_DEPTS = ['RED個別'];
+
+/** 前回の議題をそのまま次回に写す部門か。 */
+export function repeatsAgenda(campus: string): boolean {
+  return REPEAT_AGENDA_DEPTS.includes(campus.trim());
+}
+
+/** 議事録の詳細を開くURL（ダッシュボードが ?minutes=ID で開く）。 */
+export function minutesHref(id: string): string {
+  return `/dashboard?minutes=${encodeURIComponent(id)}`;
+}
 
 // 次回の議題の下書きの見出し。カードの要約（agendaPreview）もこれを目印にする。
 const CARRY_HEAD = 'からの引き継ぎ】';
@@ -214,6 +230,8 @@ export type NextAgendaInput = {
   pending: string; // ■ 継続審議・保留
   todos: string; // ■ ToDo（アクション項目）
   next: string; // ■ 次回会議
+  minutesId?: string; // 前回の議事録のID。あれば議事録を開くリンクを添える
+  repeatAgenda?: string; // 前回の事前共有の議題。渡すと、その「今回の議題」を次回の「今回の議題」に写す
 };
 
 // 中身の無い行（テンプレートのままの「（〜）」・該当なし・【要確認】だけ）か。
@@ -284,8 +302,21 @@ export function buildNextAgenda(input: NextAgendaInput): string {
       items: input.decisions
         .filter((d) => d.title.trim())
         .map((d) => {
-          const meta = [d.owner && `担当：${d.owner}`, d.due && `期限：${d.due}`].filter(Boolean).join('／');
-          return meta ? `${d.title}（${meta}）` : d.title;
+          // 担当・期限が【要確認】のままなら出さない（「期限：【要確認】」を引き継いでも役に立たない）
+          const meta = [
+            !emptyValue(d.owner) && `担当：${d.owner.trim()}`,
+            !emptyValue(d.due) && `期限：${d.due.trim()}`,
+          ].filter(Boolean).join('／');
+          const head = meta ? `${d.title}（${meta}）` : d.title;
+          // 件名だけでは何を決めたか分からないので、内容と理由・背景も添える（件名と同じ・未記入なら省く）
+          const one = (v?: string) => (v ?? '').replace(/\s+/g, ' ').trim();
+          const detail = one(d.detail);
+          const reason = one(d.reason);
+          const extra = [
+            detail && detail !== d.title.trim() && !emptyValue(detail) && `      内容：${detail}`,
+            reason && !emptyValue(reason) && `      理由・背景：${reason}`,
+          ].filter(Boolean);
+          return [head, ...extra].join('\n');
         }),
     },
     { heading: '継続審議・保留', items: itemsOf(input.pending) },
@@ -299,6 +330,7 @@ export function buildNextAgenda(input: NextAgendaInput): string {
 
   const from = [shortDate(input.date), input.title].filter(Boolean).join(' ');
   const lines = [`【前回${from ? `（${from}）` : ''}からの引き継ぎ】`];
+  if (input.minutesId) lines.push(`前回の議事録：${minutesHref(input.minutesId)}`);
   if (groups.length === 0) {
     lines.push('引き継ぐ項目はありませんでした。');
   } else {
@@ -307,8 +339,20 @@ export function buildNextAgenda(input: NextAgendaInput): string {
       for (const it of g.items) lines.push(`   ・${it}`);
     });
   }
-  lines.push('', CURRENT_HEAD, '');
+  lines.push('', CURRENT_HEAD);
+  const repeated = input.repeatAgenda ? currentAgendaOf(input.repeatAgenda) : '';
+  lines.push(repeated ? `${repeated}\n` : '');
   return lines.join('\n');
+}
+
+/**
+ * 事前共有の議題から「今回の議題」の部分だけを取り出す（前回からの引き継ぎは除く）。
+ * 「【今回の議題】」の見出しが無い議題は、全体を今回の議題とみなす。
+ */
+export function currentAgendaOf(agenda: string): string {
+  const at = agenda.indexOf(CURRENT_HEAD);
+  const body = at >= 0 ? agenda.slice(at + CURRENT_HEAD.length) : agenda;
+  return body.replace(/^\s*\n/, '').replace(/\s+$/, '');
 }
 
 /**
