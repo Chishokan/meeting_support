@@ -4367,3 +4367,43 @@ body:has(.skm-shell) { background: #fff; }
 .mp-modal .mp-form textarea { width: 100%; font: inherit; font-size: 13.5px; line-height: 1.6; padding: 10px 12px; border: 1px solid #cdd3da; border-radius: 8px; }
 .mp-sk-poster { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 12px 0; }
 .mp-sk-ig summary { cursor: pointer; margin: 0; }
+
+/* ---- 週礼の表（事前共有の詳細。components/WeeklyBoard.tsx） ---- */
+.pre-modal { width: min(980px, 100%); }
+.wb-title { font-size: 14px; }
+.wb { margin-top: 6px; }
+.wb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; }
+.wb-tabs { display: inline-flex; border: 1px solid #cdd8e4; border-radius: 8px; overflow: hidden; }
+.wb-tabs button { border: 0; background: #fff; padding: 6px 14px; font-size: 13px; cursor: pointer; color: var(--navy); }
+.wb-tabs button.on { background: var(--navy); color: #fff; font-weight: 700; }
+.wb-state { font-size: 12px; color: #5a6b7d; }
+.wb-scroll { overflow-x: auto; border: 1px solid #dde5ee; border-radius: 8px; }
+.wb-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.wb-table th, .wb-table td { border-bottom: 1px solid #edf1f5; border-right: 1px solid #edf1f5; padding: 3px 4px; text-align: center; white-space: nowrap; }
+.wb-table thead th { background: #f3f6fa; font-weight: 700; color: var(--navy); position: sticky; top: 0; }
+.wb-table tbody th { background: #f8fafc; font-weight: 600; text-align: left; }
+.wb-table small { font-size: 11px; font-weight: 400; }
+.wb-num { width: 52px; padding: 3px 4px; text-align: right; font-size: 13px; border: 1px solid #cdd8e4; border-radius: 4px; background: transparent; }
+.wb-table td.up { background: #e3efff; }
+.wb-table td.down { background: #fde6e6; }
+.wb-table td.up, .wb-table .wb-sum.up { color: #1d4fa8; }
+.wb-table td.down, .wb-table .wb-sum.down { color: #b42318; }
+.wb-sum { font-weight: 700; background: #fafbfd; }
+.wb-total td, .wb-total th { font-weight: 700; border-top: 2px solid #cdd8e4; }
+.wb-budget td, .wb-budget th { background: #fffaf0; }
+.wb-memo textarea { width: 100%; min-width: 88px; font-size: 12px; padding: 3px; border: 1px solid #cdd8e4; border-radius: 4px; resize: vertical; }
+.wb-kkts td { text-align: left; }
+.wb-kkts td:has(input[type="checkbox"]) { text-align: center; }
+.wb-kkts input[type="checkbox"] { width: 18px; height: 18px; }
+.wb-kkts td.wb-done { background: #e5f4e4; }
+.wb-kkts .wb-target { font-weight: 600; }
+.wb-kkts-item { white-space: normal; min-width: 180px; }
+.wb-items { margin-top: 10px; padding: 10px; background: #f8fafc; border: 1px solid #dde5ee; border-radius: 8px; }
+.wb-items-head { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+.wb-item-row { display: grid; grid-template-columns: 90px 1fr 1.4fr auto; gap: 6px; margin-bottom: 6px; }
+.wb-item-row input { padding: 4px 6px; font-size: 13px; border: 1px solid #cdd8e4; border-radius: 4px; min-width: 0; }
+.wb-next { margin-top: 10px; font-size: 13px; }
+.wb-next ul { margin: 0; padding-left: 18px; }
+@media (max-width: 640px) {
+  .wb-item-row { grid-template-columns: 1fr 1fr; }
+}

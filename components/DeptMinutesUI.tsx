@@ -1802,6 +1802,7 @@ export default function DeptMinutesUI({ name, campus }: { name: string; campus: 
           row={openPreshare.row}
           when={openPreshare.when}
           me={name}
+          viewerCampus={campus}
           onClose={() => setOpenPreshare(null)}
           onStart={openPreshare.row.id === shareId ? undefined : () => loadPreshare(openPreshare.row)}
           onConfirmed={(next) => {
