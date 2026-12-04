@@ -18,6 +18,7 @@
 
 import type { KnowledgeDoc } from './core/knowledgeDocs';
 import { jstDate } from './core/companyKnowledge';
+import { fieldLine, scheduleSpans, type Span } from './yokoCalendar';
 
 /** 「まもなく実施」とみなす日数。開始がこの日数以内ならカードを出す。 */
 export const SOON_DAYS = 30;
@@ -42,6 +43,10 @@ export type YokoItem = {
   name: string;
   when: string;              // 「9/12〜10/17」「10/18」「未定」
   startYmd: string | null;
+  spans: Span[];             // 実施する期間（ダッシュボードのカレンダー。「・」で並んだ日は別々）
+  time: string;              // 「時間：」の書き方そのまま（日ごとの時間は lib/yokoCalendar.ts の timeOn）
+  place: string;             // 「会場：」
+  content: string;           // 「内容：」
   fees: YokoFee[];           // 講座ごとに値段が分かれているときだけ入る
 };
 
@@ -50,6 +55,7 @@ export type YokoCard = {
   title: string;      // カード用に短くした題名
   fullTitle: string;  // front matter の title そのまま
   grades: string;     // 「中1・中2・中3」／読めなければ「未記入」
+  dept: string;       // ＜基本情報＞の「部門：」（中等部・県中対策・北中コース・小等部…）。無ければ空
   period: string;     // 「2026年7月30日〜8月30日」／読めなければ「未記入」
   startYmd: string | null;
   endYmd: string | null;
@@ -176,19 +182,25 @@ export function docGrades(body: string): string {
  * 見出しが講座名のこともあれば校舎名のこともある（春期は校舎ごとに日程が違う）。
  * どちらでも「いつ始まるか」を出したいので、書かれている見出しをそのまま名前にする。
  */
-function splitContents(body: string): { name: string; dates: string[]; rawWhen: string }[] {
+type ContentPart = { name: string; dates: string[]; rawWhen: string; spans: Span[]; time: string; place: string; content: string };
+
+function splitContents(body: string): ContentPart[] {
   const sec = sectionOf(body, '実施内容');
   if (!sec) return [];
   // 年が書かれていない「日程：」行のために、要項の中で最初に出てくる年を控えておく。
   const firstYear = /(\d{4})年/.exec(body)?.[1];
 
-  const out: { name: string; dates: string[]; rawWhen: string }[] = [];
+  const out: ContentPart[] = [];
   let cur: { name: string; lines: string[] } | null = null;
   const push = () => {
     if (!cur) return;
     const text = cur.lines.join('\n');
-    const { dates, raw } = datesInSchedule(text, firstYear ? Number(firstYear) : undefined);
-    out.push({ name: cur.name.trim(), dates, rawWhen: raw });
+    const year = firstYear ? Number(firstYear) : undefined;
+    const { dates, raw } = datesInSchedule(text, year);
+    out.push({
+      name: cur.name.trim(), dates, rawWhen: raw, spans: scheduleSpans(text, year),
+      time: fieldLine(text, '時間'), place: fieldLine(text, '会場'), content: fieldLine(text, '内容'),
+    });
   };
 
   for (const line of sec.split('\n')) {
@@ -563,6 +575,10 @@ export function buildCard(doc: KnowledgeDoc, kind: YokoCard['kind'], daysUntilSt
     name: c.name,
     when: whenText(c.dates, c.rawWhen),
     startYmd: c.dates[0] ?? null,
+    spans: c.spans,
+    time: c.time,
+    place: c.place,
+    content: c.content,
     // 「STEP01〜04」のまとめ書きと個別の行が同じ講座に当たることがある。
     // 同じ区分・同じ金額は1つにまとめる。
     fees: perItem[i].filter(
@@ -583,6 +599,7 @@ export function buildCard(doc: KnowledgeDoc, kind: YokoCard['kind'], daysUntilSt
     title: shortTitle(doc.title),
     fullTitle: doc.title,
     grades: docGrades(doc.body),
+    dept: fieldLine(sectionOf(doc.body, '基本情報'), '部門'),
     period: period.text,
     startYmd: period.start,
     endYmd: period.end,
