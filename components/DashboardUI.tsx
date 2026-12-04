@@ -576,6 +576,7 @@ export default function DashboardUI({
             row={openPreshare.row}
             when={openPreshare.when}
             me={name}
+            viewerCampus={campus}
             onClose={() => setOpenPreshare(null)}
             onStart={() => startFromPreshare(openPreshare.row)}
             // 「確認しました」を付け外ししたら、開いている詳細と一覧の両方を入れ替える。

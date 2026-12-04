@@ -14,6 +14,7 @@ import {
   buildNextAgenda,
   metaKey,
   nextMeetingDate,
+  repeatsAgenda,
   type PreshareMeta,
   type PreshareRow,
 } from '@/lib/deptMinutesPreshare';
@@ -88,7 +89,9 @@ export function draftFromPreshare(row: PreshareRow): MinutesDraft {
 // 会議名・場所・出席者は前回と同じ。開催日時は議事録の「■ 次回会議」に日付があれば入れる。
 // 議題には前回から引き継ぐもの（話し合えなかった議題・決定事項・継続審議・ToDo・持ち越し）を並べる。
 // minutes は議事録本文（MinutesRow.minutes、または extractMinutes() したもの）。
-export function draftForNext(prev: PreshareMeta & { minutes: string }): MinutesDraft {
+// id（議事録ID）があれば、議題の引き継ぎに前回の議事録を開くリンクを添える。
+// campus が週礼のように毎回同じ流れの部門（REPEAT_AGENDA_DEPTS）なら、前回の議題を「今回の議題」に写す。
+export function draftForNext(prev: PreshareMeta & { minutes: string; id?: string; campus?: string }): MinutesDraft {
   const { minutes } = prev;
   const next = extractSection(minutes, '次回会議');
   const meta = {
@@ -100,10 +103,17 @@ export function draftForNext(prev: PreshareMeta & { minutes: string }): MinutesD
       title: prev.title,
       date: prev.date,
       agenda: extractSection(minutes, '議題'),
-      decisions: extractDecisions(minutes).map((d) => ({ title: d.title || d.detail, owner: d.owner, due: d.due })),
+      decisions: extractDecisions(minutes).map((d) => ({
+        title: d.title || d.detail,
+        owner: d.owner,
+        due: d.due,
+        detail: d.title ? d.detail : '',
+      })),
       pending: extractSection(minutes, '継続審議'),
       todos: extractSection(minutes, 'ToDo'),
       next,
+      minutesId: prev.id || '',
+      repeatAgenda: prev.campus && repeatsAgenda(prev.campus) ? prev.agenda : '',
     }),
   };
   return { meta, transcript: '', memo: '', draft: '', editingId: '', preshareId: '', preshareSnap: '' };
