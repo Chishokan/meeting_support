@@ -65,13 +65,14 @@ export type Board = {
   campuses: Record<string, CampusEntry>;
 };
 
-/** 保存先の1行（部門で1つの部分は campus が空）。 */
+/** 保存先の1行（部門で1つの部分は campus が空）。rev は保存のたびに1つ増える版数（競合の検知に使う）。 */
 export type BoardRow = {
   preshareId: string;
   campus: string;
   data: unknown;
   updatedBy: string;
   updatedAt: string;
+  rev: number;
 };
 
 // ---- 入力の整え ----
@@ -262,4 +263,102 @@ export function boardSummary(dept: string, b: Board): string {
     if (!any) lines.push('・すべての教室がチェック済み');
   }
   return lines.join('\n');
+}
+
+// ---- 同期（複数の画面から同じ表を直すとき） ----
+// 教室の行は「直したセルだけ」を送る（BoardOp）。サーバは保存されている最新の行に重ねて保存するので、
+// 同じ教室でも別のセルを直した人どうしは、互いの直しを消さない。
+// 同じセルを、自分が見ていた値（base）から別の人が先に変えていたときは、上書きせずに競合として返す。
+// path は 'grades.中3' 'budget' 'trial' 'inquiries' 'memo' 'checks.<項目ID>'。☑は 'on' ／ ''（外す）で表す。
+
+export type BoardOp = { path: string; value: string; base: string };
+export type BoardConflict = { path: string; mine: string; theirs: string };
+
+const SCALAR = ['budget', 'trial', 'inquiries', 'memo'] as const;
+
+/** そのセルのいまの値（☑は 'on' か ''）。知らない path は null。 */
+export function readPath(e: CampusEntry, path: string): string | null {
+  if ((SCALAR as readonly string[]).includes(path)) return e[path as (typeof SCALAR)[number]];
+  const [head, key] = splitPath(path);
+  if (head === 'grades' && BOARD_GRADES.includes(key)) return e.grades[key] ?? '';
+  if (head === 'checks' && key) return e.checks[key] ? 'on' : '';
+  return null;
+}
+
+function splitPath(path: string): [string, string] {
+  const i = path.indexOf('.');
+  return i < 0 ? [path, ''] : [path.slice(0, i), path.slice(i + 1)];
+}
+
+/** セルに値を入れた写し（元の行は変えない）。入れられない path なら元のまま。 */
+export function writePath(e: CampusEntry, path: string, value: string): CampusEntry {
+  if ((SCALAR as readonly string[]).includes(path)) {
+    const v = path === 'memo' ? str(value, MAX_MEMO) : cleanCount(value);
+    return { ...e, [path]: v };
+  }
+  const [head, key] = splitPath(path);
+  if (head === 'grades' && BOARD_GRADES.includes(key)) {
+    const grades = { ...e.grades };
+    const n = cleanCount(value);
+    if (n) grades[key] = n;
+    else delete grades[key];
+    return { ...e, grades };
+  }
+  if (head === 'checks' && key) {
+    const checks = { ...e.checks };
+    if (value) checks[key.slice(0, 40)] = true;
+    else delete checks[key];
+    return { ...e, checks };
+  }
+  return e;
+}
+
+// 比べるときは、入力の揺れ（全角・前後の空白）をそろえる。
+function same(path: string, a: string, b: string): boolean {
+  const norm = (v: string) => readPath(writePath(emptyEntry(), path, v), path) ?? v;
+  return norm(a) === norm(b);
+}
+
+/**
+ * 保存されている行（current）に、直したセル（ops）を重ねる。
+ * 別の人が先にそのセルを変えていたら（current が base と違い、自分の値とも違う）、そのセルは入れずに競合として返す。
+ */
+export function applyOps(current: CampusEntry, ops: BoardOp[]): { entry: CampusEntry; applied: BoardOp[]; conflicts: BoardConflict[] } {
+  let entry = current;
+  const applied: BoardOp[] = [];
+  const conflicts: BoardConflict[] = [];
+  for (const op of ops.slice(0, 200)) {
+    const now = readPath(entry, op.path);
+    if (now === null) continue;
+    if (!same(op.path, now, op.base) && !same(op.path, now, op.value)) {
+      conflicts.push({ path: op.path, mine: op.value, theirs: now });
+      continue;
+    }
+    entry = writePath(entry, op.path, op.value);
+    applied.push(op);
+  }
+  return { entry, applied, conflicts };
+}
+
+/** 送られてきた ops を整える（形の違うものは落とす）。 */
+export function cleanOps(v: unknown): BoardOp[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 200)
+    .map((o) => (o && typeof o === 'object' ? (o as Record<string, unknown>) : {}))
+    .map((o) => ({ path: String(o.path ?? '').slice(0, 60), value: String(o.value ?? '').slice(0, MAX_MEMO), base: String(o.base ?? '').slice(0, MAX_MEMO) }))
+    .filter((o) => readPath(emptyEntry(), o.path) !== null);
+}
+
+/** 競合のセルを人に見せる名前（「中3」「予算」「☑ ■再提案」）。 */
+export function pathLabel(path: string, shared: BoardShared): string {
+  const names: Record<string, string> = { budget: '予算', trial: '体験生', inquiries: '当月問合せ', memo: 'メモ' };
+  if (names[path]) return names[path];
+  const [head, key] = splitPath(path);
+  if (head === 'grades') return key;
+  if (head === 'checks') {
+    const it = [...shared.thisWeek, ...shared.nextWeek].find((x) => x.id === key);
+    return `KKTS ${it ? it.item || it.group : ''}`.trim();
+  }
+  return path;
 }

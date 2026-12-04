@@ -124,7 +124,7 @@ export default function PreshareDetail({
   // 書きかけのまま閉じると消えてしまうので、そのときだけ確かめる。
   function close() {
     if (dirty && !confirm('直した議題を保存していません。閉じると消えますがよろしいですか？')) return;
-    if (boardDirty && !confirm('週礼の表（生徒数・KKTS）の直しを保存していません。閉じると消えますがよろしいですか？')) return;
+    if (boardDirty && !confirm('週礼の表（生徒数・KKTS）の直しを保存しているところです。閉じても保存は続けますが、通信が切れると消えることがあります。閉じますか？')) return;
     onClose();
   }
 
@@ -354,7 +354,7 @@ export default function PreshareDetail({
           {showBoard && (
             <div className="share-detail-sec">
               <h3 className="wb-title">週礼の表（生徒数・KKTSチェック）</h3>
-              <WeeklyBoard preshareId={row.id} dept={row.campus} onDirtyChange={setBoardDirty} />
+              <WeeklyBoard preshareId={row.id} dept={row.campus} me={me} onDirtyChange={setBoardDirty} />
             </div>
           )}
         </div>
