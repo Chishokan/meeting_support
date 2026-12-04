@@ -54,6 +54,8 @@ import { GENERATE_IMAGE_TOOL, IMAGE_MAX_PER_TURN, IMAGE_PAUSED_ALT, IMAGE_PAUSED
 import { imageGenerationEnabled, runGenerateImage, type ImageSource } from '@/lib/chishokanAi/imageGen';
 import { checkNepRequest, nepRequestToolResult, NEP_MAX_PER_TURN, PROPOSE_NEP_REQUEST_TOOL } from '@/lib/chishokanAi/nepRequest';
 import { SEARCH_TEST_PAPERS_TOOL } from '@/lib/chishokanAi/testPapers';
+import { CREATE_YOKO_TAB_TOOL, GET_YOKO_TEMPLATE_TOOL } from '@/lib/chishokanAi/yokoTab';
+import { runCreateYokoTab, runGetYokoTemplate } from '@/lib/chishokanAi/yokoTabRun';
 import { runSearchTestPapers } from '@/lib/chishokanAi/testPapersRun';
 import { MEETING_RECORDS_TOOL, PROPOSE_AGENDA_TOOL } from '@/lib/chishokanAi/meetingRecords';
 import { runMeetingRecords, runProposeAgenda } from '@/lib/chishokanAi/meetingRecordsRun';
@@ -254,6 +256,8 @@ export async function POST(req: Request) {
     PROPOSE_NEP_REQUEST_TOOL,
     // 中学校のテスト問題（定期テスト・実力テスト・入試問題）の保存と検索（2026-11-20）
     SEARCH_TEST_PAPERS_TOOL,
+    GET_YOKO_TEMPLATE_TOOL,
+    CREATE_YOKO_TAB_TOOL,
   ] as unknown as Anthropic.Tool[];
   let tasksStarted = 0;
   // 計算の道具は、作業の手順書が使うときだけ足す（回答の途中で手順書を開いたら、次の往復から足す）。
@@ -271,6 +275,8 @@ export async function POST(req: Request) {
   const nepProposals: string[] = [];
   // テスト問題の保存（1回の回答で2件まで）と検索（3回まで）
   const testFound: string[] = [];
+  const yokoMade: string[] = [];
+  let yokoTries = 0;
   let testSearches = 0;
   let meetingReads = 0;
   // 部門会議の事前共有を聞かれて読んだか（回答の最後に「議題を追加する」を出して、議題の追加を促す）
@@ -642,6 +648,18 @@ export async function POST(req: Request) {
                 proposals.push(c.proposal.id ? `${c.proposal.id}「${c.proposal.name}」` : `新「${c.proposal.name}」`);
                 out = proposalToolResult(c.proposal);
               }
+            } else if (block.name === GET_YOKO_TEMPLATE_TOOL.name) {
+              out = await runGetYokoTemplate(root, input);
+            } else if (block.name === CREATE_YOKO_TAB_TOOL.name) {
+              // 要項のテンプレートに講座のタブを足す（1回の回答で1つまで。入力の誤りで断ったときは直してもう一度呼べる）
+              if (yokoMade.length >= 1 || yokoTries >= 3) {
+                out = '要項のタブは1回の回答で1つまでです。前の結果をそのまま伝えてください。';
+              } else {
+                yokoTries++;
+                const r = await runCreateYokoTab(root, input, { campus: session.campus, user: session.name }, ac.signal);
+                if (r.made) yokoMade.push(r.made);
+                out = r.text;
+              }
             } else if (block.name === CREATE_DOC_TOOL.name) {
               if (createdDocs.length >= 1) {
                 out = createdDocs.some((d) => !d.ok) ? FAILED_AGAIN : '文書は1回の回答で1つまでです。前の呼び出しの結果に出たURLを伝えてください。';
@@ -660,6 +678,8 @@ export async function POST(req: Request) {
                 ? `${block.name}:${String(input.title ?? '')}`
                 : block.name === ENGLISH_WORD_QUIZ_TOOL.name
                   ? `${block.name}:${[input.grade, input.unit ? `Unit${input.unit}` : '', Array.isArray(input.sections) ? input.sections.join('・') : '', input.source, input.count].filter(Boolean).join(' ')}`
+                : block.name === CREATE_YOKO_TAB_TOOL.name || block.name === GET_YOKO_TEMPLATE_TOOL.name
+                  ? `${block.name}:${[input.kind, input.course_name].filter(Boolean).join(' ')}`
                 : block.name === PROPOSE_CONTEXT_TOOL.name
                   ? `${block.name}:${String(input.id || input.name || '')}`
                   : block.name === SEARCH_TEST_PAPERS_TOOL.name
@@ -765,6 +785,7 @@ export async function POST(req: Request) {
         const proposalNote = proposals.length ? `（コンテキストの直し案: ${proposals.join('、')}）` : '';
         const nepNote = nepProposals.length ? `（NEPへの作成依頼の案: ${nepProposals.join('、')}）` : '';
         const testNote = testFound.length ? `（テスト問題を検索: ${testFound.join('、')}）` : '';
+        const yokoNote = yokoMade.length ? `（要項のタブを作成: ${yokoMade.join('、')}）` : '';
         const fakeNote = fakeLinks.length ? `（作り話のリンク: ${fakeLinks.join('、')}）` : '';
         const madeAll = [...createdDocs, ...imagesMade];
         const docNote = madeAll.length
@@ -788,11 +809,11 @@ export async function POST(req: Request) {
               sources: opened.join('\n') || 'なし',
               files: madeAll.map((d) => (d.ok ? `${d.title} ${d.url}` : `${d.title}＝作れず:${d.note}`)).join('\n'),
               context: [pinNote, proposalNote].filter(Boolean).join(''),
-              flags: [flags, gapNote, fakeNote, nepNote, testNote].filter(Boolean).join(''),
+              flags: [flags, gapNote, fakeNote, nepNote, testNote, yokoNote].filter(Boolean).join(''),
               stats: statNote.replace(/^（|）$/g, ''),
             },
             {
-              input: `[智翔館AI]${convoNote}${flags ? `（${flags}）` : ''}${taskNote}${gapNote} ${continuation ? '（続きを書く）' : lastUserText}${attachNote}${driveNote}${docNote}${pinNote}${proposalNote}${nepNote}${testNote}${fakeNote}\n（調べた資料: ${opened.join('、') || 'なし'}）${statNote}`,
+              input: `[智翔館AI]${convoNote}${flags ? `（${flags}）` : ''}${taskNote}${gapNote} ${continuation ? '（続きを書く）' : lastUserText}${attachNote}${driveNote}${docNote}${pinNote}${proposalNote}${nepNote}${testNote}${yokoNote}${fakeNote}\n（調べた資料: ${opened.join('、') || 'なし'}）${statNote}`,
               output: answer,
             },
             { timeoutMs: Math.max(2_000, Math.min(15_000, LIMIT_MS - (Date.now() - requestStarted) - 2_000)) },
