@@ -16,8 +16,12 @@ create table if not exists dept_weekly_boards (
   data         jsonb not null default '{}'::jsonb,  -- 中身（lib/weeklyBoard.ts の CampusEntry ／ BoardShared）
   updated_by   text not null default '',
   updated_at   timestamptz not null default now(),
+  rev          integer not null default 1,          -- 保存のたびに1つ増える版数。同時に直したときの上書きを防ぐ
   primary key (preshare_id, campus)
 );
+
+-- 先に古い形（rev の無い表）を作ってしまっていても、足せるようにしておく。
+alter table dept_weekly_boards add column if not exists rev integer not null default 1;
 
 create index if not exists dept_weekly_boards_dept_day on dept_weekly_boards (dept, meeting_day desc, updated_at desc);
 

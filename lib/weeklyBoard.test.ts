@@ -12,13 +12,18 @@ import {
   cleanShared,
   delta,
   hasWeeklyBoard,
+  applyOps,
+  cleanOps,
+  pathLabel,
+  readPath,
   rowSum,
   shortCampus,
+  writePath,
   shortfall,
   type BoardRow,
 } from './weeklyBoard.ts';
 
-const row = (campus: string, data: unknown): BoardRow => ({ preshareId: 'p1', campus, data, updatedBy: '', updatedAt: '' });
+const row = (campus: string, data: unknown): BoardRow => ({ preshareId: 'p1', campus, data, updatedBy: '', updatedAt: '', rev: 1 });
 
 test('hasWeeklyBoard / shortCampus: RED個別だけ。列の見出しは短く', () => {
   assert.equal(hasWeeklyBoard('RED個別'), true);
@@ -100,4 +105,63 @@ test('boardSummary: 生徒数と KKTS の未チェックを教室ごとに並べ
   assert.match(text, /・大野：計 19名/);
   assert.match(text, /【KKTS 未チェック】\n・大野：■窓掲示\n・ネクスタ：■再提案、■窓掲示/);
   assert.doesNotMatch(text, /・大島：■/);
+});
+
+// ---- 同期 ----
+
+test('readPath / writePath: 学年・数値・メモ・☑', () => {
+  let e = cleanEntry({ grades: { 中3: '17' }, budget: '46' });
+  assert.equal(readPath(e, 'grades.中3'), '17');
+  assert.equal(readPath(e, 'grades.中2'), '');
+  assert.equal(readPath(e, 'checks.a'), '');
+  assert.equal(readPath(e, 'grades.大学'), null);
+  assert.equal(readPath(e, 'data'), null);
+  e = writePath(e, 'grades.中3', '１８');
+  e = writePath(e, 'checks.a', 'on');
+  e = writePath(e, 'memo', '休会 福田');
+  assert.deepEqual(e, { grades: { 中3: '18' }, budget: '46', trial: '', inquiries: '', memo: '休会 福田', checks: { a: true } });
+  e = writePath(writePath(e, 'grades.中3', ''), 'checks.a', '');
+  assert.deepEqual(e.grades, {});
+  assert.deepEqual(e.checks, {});
+});
+
+test('applyOps: 別のセルを直した人どうしは、互いの直しを消さない', () => {
+  // A さんが中3を直して保存したあと、同じ表を開いていた B さんが中2を直して保存する
+  const saved = applyOps(cleanEntry({ grades: { 中3: '17', 中2: '11' } }), [{ path: 'grades.中3', value: '18', base: '17' }]).entry;
+  const r = applyOps(saved, [{ path: 'grades.中2', value: '12', base: '11' }]);
+  assert.deepEqual(r.entry.grades, { 中3: '18', 中2: '12' });
+  assert.deepEqual(r.conflicts, []);
+});
+
+test('applyOps: 同じセルを先に変えられていたら、上書きせずに競合を返す', () => {
+  const saved = cleanEntry({ grades: { 中3: '18' }, checks: { a: true } });
+  const r = applyOps(saved, [
+    { path: 'grades.中3', value: '16', base: '17' }, // 17 を見て 16 にしたが、もう 18 になっている
+    { path: 'checks.a', value: 'on', base: '' }, // 同じ☑を付けた（同じ値）なら競合にしない
+    { path: 'budget', value: '46', base: '' },
+  ]);
+  assert.deepEqual(r.conflicts, [{ path: 'grades.中3', mine: '16', theirs: '18' }]);
+  assert.equal(r.entry.grades['中3'], '18');
+  assert.equal(r.entry.budget, '46');
+  assert.deepEqual(r.applied.map((o) => o.path), ['checks.a', 'budget']);
+});
+
+test('applyOps: 入力の揺れ（全角）は同じ値とみなす', () => {
+  const r = applyOps(cleanEntry({ grades: { 中3: '17' } }), [{ path: 'grades.中3', value: '18', base: '１７' }]);
+  assert.deepEqual(r.conflicts, []);
+  assert.equal(r.entry.grades['中3'], '18');
+});
+
+test('cleanOps: 知らないセルは落とす', () => {
+  assert.deepEqual(cleanOps([{ path: 'grades.中3', value: '1', base: '' }, { path: '__proto__', value: 'x' }, 'x']), [
+    { path: 'grades.中3', value: '1', base: '' },
+  ]);
+  assert.deepEqual(cleanOps('x'), []);
+});
+
+test('pathLabel: 競合のセルの名前', () => {
+  const shared = { thisWeek: [{ id: 'a', target: '中学生', group: '①成果共有', item: '■UP/DOWN TEL' }], nextWeek: [] };
+  assert.equal(pathLabel('grades.中3', shared), '中3');
+  assert.equal(pathLabel('budget', shared), '予算');
+  assert.equal(pathLabel('checks.a', shared), 'KKTS ■UP/DOWN TEL');
 });
