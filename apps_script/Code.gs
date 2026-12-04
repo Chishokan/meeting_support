@@ -251,6 +251,7 @@ function doPost(e) {
     }
 
     // 智翔館AI：中学校のテスト問題（定期テスト・実力テスト・入試問題）の保存と一覧（2026-11-20）
+    if (action === 'createYokoTab') return json_(createYokoTab_(data));
     if (action === 'saveTestPaperFile') return json_(saveTestPaperFile_(data));
     if (action === 'saveTestPaperEntry') return json_(saveTestPaperEntry_(data));
     if (action === 'discardTestPaperFiles') return json_(discardTestPaperFiles_(data));
@@ -3623,6 +3624,54 @@ function createAiSlides_(data) {
 
 // 素朴な Markdown（# 見出し、- 箇条書き、1. 番号、| 表 |、段落、[改ページ]、[図:n]）を文書にする。**太字** の記号は外す。
 // [図:n] の行には、アプリが PNG にした n 番目の図（images[n-1] = { base64, width, height, caption }）を中央に入れる。
+// ---- 智翔館AI：要項（有料講座・無料講座）のタブを足す（2026-12-04） ----------------------------
+// 04要項 の2つのテンプレートのドキュメントに、講座名のタブを足して要項の本文を書く（Next 側 lib/chishokanAi/yokoTab.ts で
+// テンプレートの節がそろっているか・ステータスが「下書き」かを確かめてから送られてくる）。
+// ★Apps Script の「サービス」に Google Docs API（Docs）を追加しておくこと（タブを足すのに使う）。
+// ★経理への連絡は、担当者がステータスを「確定」にしたときに YokoNotify.gs（テンプレートのドキュメントに付いている）が行う。
+var YOKO_TEMPLATE_DOCS = {
+  '有料講座': '1ZoGnYxV424TelGRnZuAEmCgVIDt5nKXH1d7-OAYc5wc',
+  '無料講座': '1MoDgNhn0i5kUV0D_qaUBuf5GevbX5AG_QTxGCVApYL0'
+};
+
+// data：kind（有料講座／無料講座）・title（タブ名＝講座名）・markdown・campus・user
+function createYokoTab_(data) {
+  var id = YOKO_TEMPLATE_DOCS[String(data.kind || '')];
+  if (!id) return { ok: false, saved: 'yokoTab', reason: 'bad_kind' };
+  var title = String(data.title || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+  var md = String(data.markdown || '');
+  if (!title || !md.trim()) return { ok: false, saved: 'yokoTab', reason: 'empty' };
+  if (md.length > 30000) return { ok: false, saved: 'yokoTab', reason: 'too_long' };
+  if (typeof Docs === 'undefined' || !Docs.Documents) return { ok: false, saved: 'yokoTab', reason: 'docs_service_off' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var doc;
+    try { doc = DocumentApp.openById(id); } catch (e) { return { ok: false, saved: 'yokoTab', reason: 'open_failed', detail: String(e).slice(0, 200) }; }
+    var docName = doc.getName();
+    var tabId = '';
+    try {
+      var res = Docs.Documents.batchUpdate({ requests: [{ addDocumentTab: { tabProperties: { title: title } } }] }, id);
+      tabId = res.replies[0].addDocumentTab.tabProperties.tabId;
+    } catch (e) {
+      return { ok: false, saved: 'yokoTab', reason: 'tab_failed', detail: String(e).slice(0, 200) };
+    }
+    try {
+      doc = DocumentApp.openById(id); // 足したタブを読み直す
+      var body = doc.getTab(tabId).asDocumentTab().getBody();
+      aiAppendMarkdown_(body, md, []);
+      // 新しいタブの最初の空段落を消す
+      try { if (body.getNumChildren() > 1 && body.getChild(0).asText().getText() === '') body.removeChild(body.getChild(0)); } catch (e) {}
+      doc.saveAndClose();
+    } catch (e) {
+      return { ok: false, saved: 'yokoTab', reason: 'write_failed', detail: String(e).slice(0, 200), url: 'https://docs.google.com/document/d/' + id + '/edit?tab=' + tabId };
+    }
+    return { ok: true, saved: 'yokoTab', tabId: tabId, docName: docName, url: 'https://docs.google.com/document/d/' + id + '/edit?tab=' + tabId };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function aiAppendMarkdown_(body, md, images) {
   images = images || [];
   var lines = md.replace(/\r\n/g, '\n').split('\n');
