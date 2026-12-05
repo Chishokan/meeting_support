@@ -6,7 +6,9 @@ import {
   agendaPreview,
   canDeletePreshare,
   buildNextAgenda,
+  currentAgendaOf,
   meetingDay,
+  repeatsAgenda,
   nextMeetingDate,
   metaKey,
   missingForPreshare,
@@ -148,6 +150,71 @@ test('buildNextAgenda: 引き継ぐものが無ければそう書く', () => {
     title: '定例', date: '', agenda: '1. 報告（予定どおり）', decisions: [], pending: '該当なし', todos: '- [ ] （内容） ／ 担当： ／ 期限：', next: '【要確認】',
   });
   assert.equal(agenda, '【前回（定例）からの引き継ぎ】\n引き継ぐ項目はありませんでした。\n\n【今回の議題】\n');
+});
+
+test('buildNextAgenda: 決定事項の内容と前回の議事録へのリンクを添える', () => {
+  const agenda = buildNextAgenda({
+    title: 'RED週礼', date: '2026/12/1 13:00', agenda: '', pending: '', todos: '', next: '',
+    minutesId: 'm 1',
+    decisions: [
+      { title: 'アイスブレイクを変更', owner: '冨田翔太', due: '【要確認】', detail: 'ボンディングゲームで実施する。', reason: '昨年度は学力差が出たため。' },
+      { title: '件名と同じ', owner: '', due: '', detail: '件名と同じ' },
+      { title: '内容なし', owner: '【要確認】', due: '', detail: '【要確認】', reason: '【要確認】' },
+    ],
+  });
+  assert.equal(
+    agenda,
+    [
+      '【前回（12/1 13:00 RED週礼）からの引き継ぎ】',
+      '前回の議事録：/dashboard?minutes=m%201',
+      '1. 前回の決定事項の進捗確認',
+      '   ・アイスブレイクを変更（担当：冨田翔太）',
+      '      内容：ボンディングゲームで実施する。',
+      '      理由・背景：昨年度は学力差が出たため。',
+      '   ・件名と同じ',
+      '   ・内容なし',
+      '',
+      '【今回の議題】',
+      '',
+    ].join('\n'),
+  );
+  // 内容の行は引き継ぎの件数に数えない
+  assert.deepEqual(agendaPreview(agenda), ['前回からの引き継ぎ 3件']);
+});
+
+test('buildNextAgenda: 前回の議題を「今回の議題」に写す（前回の引き継ぎ部分は写さない）', () => {
+  const prev = '【前回（11/24 RED週礼）からの引き継ぎ】\n1. ToDo の確認\n   ・古いToDo\n\n【今回の議題】\n①今週の生徒数増減確認\n②KKTSチェック\n③カンヅメ合宿AAR https://docs.google.com/document/d/x/edit\n';
+  const agenda = buildNextAgenda({
+    title: 'RED週礼', date: '12/1', agenda: '', decisions: [], pending: '', todos: '- [ ] 新しいToDo ／ 担当：亀谷新', next: '',
+    repeatAgenda: prev,
+  });
+  assert.equal(
+    agenda,
+    [
+      '【前回（12/1 RED週礼）からの引き継ぎ】',
+      '1. ToDo の確認',
+      '   ・新しいToDo／担当：亀谷新',
+      '',
+      '【今回の議題】',
+      '①今週の生徒数増減確認',
+      '②KKTSチェック',
+      '③カンヅメ合宿AAR https://docs.google.com/document/d/x/edit',
+      '',
+    ].join('\n'),
+  );
+  assert.deepEqual(agendaPreview(agenda), ['①今週の生徒数増減確認', '②KKTSチェック', '前回からの引き継ぎ 1件']);
+});
+
+test('currentAgendaOf: 見出しが無ければ全体、あれば「今回の議題」の下だけ', () => {
+  assert.equal(currentAgendaOf('1. 報告\n2. 相談\n'), '1. 報告\n2. 相談');
+  assert.equal(currentAgendaOf('【前回からの引き継ぎ】\n・a\n\n【今回の議題】\n\n・b\n'), '・b');
+  assert.equal(currentAgendaOf('【前回からの引き継ぎ】\n・a\n\n【今回の議題】\n'), '');
+});
+
+test('repeatsAgenda: RED個別だけ前回の議題を写す', () => {
+  assert.equal(repeatsAgenda('RED個別'), true);
+  assert.equal(repeatsAgenda('小中等部'), false);
+  assert.equal(repeatsAgenda(''), false);
 });
 
 test('agendaPreview: 次回の下書きは今回の議題を先に出し、引き継ぎは件数の1行にまとめる', () => {

@@ -12,6 +12,7 @@ import ZoomButtons from '@/components/ZoomButtons';
 import { formatMeetingId, zoomErrorText, zoomJoinHref } from '@/lib/zoom/link';
 import { confirmSummary, splitAttendees } from '@/lib/attendees';
 import { STAFF } from '@/lib/core/staff';
+import { splitLinks } from '@/lib/textLinks';
 
 const STAFF_NAMES = new Set(STAFF.flatMap((g) => g.names));
 
@@ -302,7 +303,21 @@ export default function PreshareDetail({
               </>
             ) : (
               <>
-                <pre className="dm-modal-text pre-agenda">{row.agenda || '（議題が登録されていません）'}</pre>
+                <pre className="dm-modal-text pre-agenda">
+                  {row.agenda
+                    ? splitLinks(row.agenda).map((p, i) => (p.href ? (
+                      <a
+                        key={i}
+                        href={p.href}
+                        // 会議中に見ている事前共有から離れないよう、資料も前回の議事録も新しいタブで開く
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {p.text}
+                      </a>
+                    ) : p.text))
+                    : '（議題が登録されていません）'}
+                </pre>
                 {/* 事前に見たかの確認。出席者が登録されている会議だけ出す */}
                 {seen.total > 0 && (
                   <div className="pre-confirm">
