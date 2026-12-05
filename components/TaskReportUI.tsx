@@ -1,12 +1,12 @@
 'use client';
 
-// 重要タスク報告（小中等部の週次）。対象週・校舎を選び、設問（マイルストーンごとの改善・工夫）に答えて送る。
+// 重要タスク報告（小中等部の週次）。対象週・校舎を選び、設問（マイルストーンのための改善・工夫）に答えて送る。
 // 設問の文言は lib/taskReport.ts の QUESTIONS にある。
 
 import { useState, type FormEvent } from 'react';
 import { MAX_TEXT_LENGTH, QUESTIONS, TASK_REPORT_DEPT, type TaskAnswers, type WeekOption } from '@/lib/taskReport';
 
-const EMPTY: TaskAnswers = { m1: '', m2: '', other: '' };
+const EMPTY: TaskAnswers = { m1: '', other: '' };
 const PLACEHOLDER = 'いつから・誰に・何をしたか。結果は数字で（声をかけた人数→申込の人数など）';
 
 const REASONS: Record<string, string> = {
