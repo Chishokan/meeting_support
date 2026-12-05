@@ -13,6 +13,9 @@ import { formatMeetingId, zoomErrorText, zoomJoinHref } from '@/lib/zoom/link';
 import { confirmSummary, splitAttendees } from '@/lib/attendees';
 import { STAFF } from '@/lib/core/staff';
 import { splitLinks } from '@/lib/textLinks';
+import { hasWeeklyBoard } from '@/lib/weeklyBoard';
+import { ADMIN_CAMPUS } from '@/lib/core/staff';
+import WeeklyBoard from '@/components/WeeklyBoard';
 
 const STAFF_NAMES = new Set(STAFF.flatMap((g) => g.names));
 
@@ -28,6 +31,7 @@ export default function PreshareDetail({
   row,
   when,
   me,
+  viewerCampus,
   onClose,
   onStart,
   onSaved,
@@ -37,6 +41,8 @@ export default function PreshareDetail({
   row: PreshareRow;
   when?: string; // 「今日」「明日」など（無ければ出さない）
   me?: string; // いま見ている人の名前（直したときの「更新者」に出す）
+  // いま見ている人の部門。週礼の表（lib/weeklyBoard.ts）は、その会議の部門の人と管理部門にだけ出す。
+  viewerCampus?: string;
   onClose: () => void;
   // 渡されたときだけ［この会議の議事録をつくる］を出す。押すと議事録の画面に会議情報を読み込む。
   onStart?: () => void;
@@ -111,10 +117,14 @@ export default function PreshareDetail({
     }
   }
   const dirty = editing && text.trim() !== row.agenda.trim();
+  // 週礼の表（生徒数・KKTS）。保存していない直しがあるか。
+  const [boardDirty, setBoardDirty] = useState(false);
+  const showBoard = hasWeeklyBoard(row.campus) && Boolean(viewerCampus) && (viewerCampus === row.campus || viewerCampus === ADMIN_CAMPUS);
 
   // 書きかけのまま閉じると消えてしまうので、そのときだけ確かめる。
   function close() {
     if (dirty && !confirm('直した議題を保存していません。閉じると消えますがよろしいですか？')) return;
+    if (boardDirty && !confirm('週礼の表（生徒数・KKTS）の直しを保存しているところです。閉じても保存は続けますが、通信が切れると消えることがあります。閉じますか？')) return;
     onClose();
   }
 
@@ -343,6 +353,12 @@ export default function PreshareDetail({
               </>
             )}
           </div>
+          {showBoard && (
+            <div className="share-detail-sec">
+              <h3 className="wb-title">週礼の表（生徒数・KKTSチェック）</h3>
+              <WeeklyBoard preshareId={row.id} dept={row.campus} me={me} onDirtyChange={setBoardDirty} />
+            </div>
+          )}
         </div>
 
         <div className="dm-modal-foot">
