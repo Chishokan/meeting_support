@@ -13,6 +13,7 @@ import { canUseRecording } from '@/lib/zoom/access';
 import { deleteJobs, jobStatuses } from '@/lib/zoom/minutesStore';
 import { isAttendee } from '@/lib/attendees';
 import { deleteConfirms, listConfirms } from '@/lib/preshareConfirmStore';
+import { deleteBoard } from '@/lib/weeklyBoardStore';
 
 export const runtime = 'nodejs';
 // Zoom ミーティングの作成（数秒）とスプレッドシートの読み書き（1〜3秒×2回）が続くことがある。
@@ -285,6 +286,7 @@ export async function DELETE(req: Request) {
     await deleteMeetingLinks(id);
     await deleteJobs(id);
     await deleteConfirms(id);
+    await deleteBoard(id);
   }
 
   await logInteraction(
