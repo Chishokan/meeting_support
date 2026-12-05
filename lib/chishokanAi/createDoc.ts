@@ -1,7 +1,7 @@
 // 智翔館AI：Google ドキュメントの下書きを作る（Apps Script の createAiDoc_ を呼ぶ）。サーバ専用。
 // 本文の ```図 の枠は、ここで PNG にして [図:n] の印に置きかえ、Apps Script がその位置に画像として入れる（figure.ts・figurePng.ts）。
 
-import { checkDocInput } from './createDocTool';
+import { checkDocInput, exportLinks } from './createDocTool';
 import { callGas } from './gas';
 import { extractFigures, textsWithoutGlyph } from './figure';
 import { renderFigurePng } from './figurePng';
@@ -59,6 +59,7 @@ export async function runCreateDoc(input: Record<string, unknown>, who: { campus
     toolResult:
       `文書を作りました${figNote}。題名：${j.name ?? c.title}／URL：${j.url}${warn}` +
       (typeof j.shareError === 'string' && j.shareError ? '\nリンクの共有を設定できませんでした。開けないときは、ドライブの「AI作成」フォルダから開いてもらう。' : '') +
+      exportLinks(j.url) +
       '\n回答の最後に、このURLと「担当者が確認してから使う下書き」であることを書く。',
     created: { ok: true, title: c.title, url: j.url, note: `作成${images.length ? `（図${images.length}）` : ''}` },
   };
