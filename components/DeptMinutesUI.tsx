@@ -965,7 +965,7 @@ export default function DeptMinutesUI({ name, campus }: { name: string; campus: 
 
   // 部門会議のループ：保存した議事録から次回の会議の下書きを作り、手順1に読み込む。
   // 前回の決定事項・継続審議・ToDo などを議題に引き継ぐので、あとは今回の議題を足して事前共有するだけになる。
-  function startNext(prev: PreshareMeta & { minutes: string }) {
+  function startNext(prev: PreshareMeta & { minutes: string; id?: string; campus?: string }) {
     if (busyForLoad()) return;
     if (
       hasInput
@@ -1630,7 +1630,7 @@ export default function DeptMinutesUI({ name, campus }: { name: string; campus: 
                 <div className="dm-actions">
                   <button
                     className="dm-primary"
-                    onClick={() => startNext({ ...meta, minutes: extractMinutes(draft) })}
+                    onClick={() => startNext({ ...meta, minutes: extractMinutes(draft), id: editingId, campus })}
                     disabled={generating || saving || recording}
                   >
                     次回の事前共有をつくる
