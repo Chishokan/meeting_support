@@ -28,3 +28,11 @@ test('stripReplyLines：回答あての「URL：※…」「道具の実行結�
   const r = checkDocInput({ title: '台本', markdown: '本文\nリンク：※作成後に表示' });
   assert.ok(r.ok && r.markdown === '本文');
 });
+
+test('Word・PDF でダウンロードするリンク', async () => {
+  const { exportLinks } = await import('./createDocTool.ts');
+  const t = exportLinks('https://docs.google.com/open?id=1hgC73MFFUSJlcivcE7yatuc5USf3_qj3dI_VwsLWnC0');
+  assert.match(t, /https:\/\/docs\.google\.com\/document\/d\/1hgC73MFFUSJlcivcE7yatuc5USf3_qj3dI_VwsLWnC0\/export\?format=docx/);
+  assert.match(t, /format=pdf/);
+  assert.equal(exportLinks('https://example.com/x'), '');
+});

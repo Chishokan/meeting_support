@@ -48,3 +48,11 @@ export function checkDocInput(input: Record<string, unknown>): { ok: true; title
   if (markdown.length > MAX_BODY) return { ok: false, message: `本文が長すぎます（${MAX_BODY}文字まで）。要点を絞ってください。` };
   return { ok: true, title: title.slice(0, MAX_TITLE), markdown };
 }
+
+/** Google ドキュメントの URL から、Word・PDF でダウンロードするリンク（職員が「Word で」と頼んだとき用）。 */
+export function exportLinks(url: string): string {
+  const id = /[?&]id=([\w-]{20,})/.exec(url)?.[1] ?? /\/d\/([\w-]{20,})/.exec(url)?.[1];
+  if (!id) return '';
+  const base = `https://docs.google.com/document/d/${id}/export?format=`;
+  return `\nWord でダウンロード：${base}docx／PDF でダウンロード：${base}pdf（職員が Word・PDF を頼んでいたら、このリンクもそのまま書く）`;
+}
