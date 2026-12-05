@@ -41,37 +41,36 @@ test('isValidWeek: 土曜はじまりの7日間だけを通す', () => {
 const full = {
   week: '2026-11-14〜2026-11-20',
   school: '佐世保駅前校',
-  answers: { m1: ' 模試の案内を中1・2の全員に配った ', m2: '冬期の外部生リストに電話した', other: '' },
+  answers: { m1: ' 冬期の案内を中1・2の外部生リストに電話した ', other: '' },
 };
 
-test('QUESTIONS: マイルストーン2つ（必須）と、そのほか（任意）の3問', () => {
-  assert.deepEqual(QUESTIONS.map((q) => [q.key, q.no, q.required]), [['m1', 1, true], ['m2', 2, true], ['other', 3, false]]);
-  assert.match(QUESTIONS[0].label, /中1・2模試、レベル模試の動員率7割/);
-  assert.match(QUESTIONS[1].label, /冬期講習 外部生（中1・2年）の目標動員率3割完了/);
+test('QUESTIONS: マイルストーン1つ（必須）と、そのほか（任意）の2問', () => {
+  assert.deepEqual(QUESTIONS.map((q) => [q.key, q.no, q.required]), [['m1', 1, true], ['other', 2, false]]);
+  assert.match(QUESTIONS[0].label, /冬期 中1・2の外部申込数/);
 });
 
-test('cleanReport: 必須の2つがそろえば通し、前後の空白を落とす', () => {
+test('cleanReport: 必須の設問があれば通し、前後の空白を落とす', () => {
   const r = cleanReport(full, SCHOOLS);
   assert.equal(r.ok, true);
   if (!r.ok) return;
-  assert.equal(r.report.answers.m1, '模試の案内を中1・2の全員に配った');
+  assert.equal(r.report.answers.m1, '冬期の案内を中1・2の外部生リストに電話した');
   assert.equal(r.report.answers.other, '');
-  assert.deepEqual(reportRow(r.report), ['2026-11-14〜2026-11-20', '佐世保駅前校', '模試の案内を中1・2の全員に配った', '冬期の外部生リストに電話した', '']);
+  assert.deepEqual(reportRow(r.report), ['2026-11-14〜2026-11-20', '佐世保駅前校', '冬期の案内を中1・2の外部生リストに電話した', '']);
   assert.equal(SHEET_HEADERS.length, reportRow(r.report).length);
-  assert.equal(SHEET_HEADERS[2], '1 マイルストーン1（中1・2模試、レベル模試の動員率7割）の改善・工夫');
+  assert.equal(SHEET_HEADERS[2], '1 マイルストーン（冬期 中1・2の外部申込数）の改善・工夫');
 });
 
-test('cleanReport: 足りない設問の番号を返す（3は任意）', () => {
-  const r = cleanReport({ ...full, answers: { m1: ' ', m2: '', other: 'メモ' } }, SCHOOLS);
-  assert.deepEqual(r, { ok: false, reason: 'missing', missing: [1, 2] });
+test('cleanReport: 足りない設問の番号を返す（2は任意）', () => {
+  const r = cleanReport({ ...full, answers: { m1: ' ', other: 'メモ' } }, SCHOOLS);
+  assert.deepEqual(r, { ok: false, reason: 'missing', missing: [1] });
 });
 
 test('cleanReport: 週・校舎が正しくなければ通さない。前の設問（進行表の%など）が送られてきても無視する', () => {
   assert.equal(cleanReport({ ...full, week: '2026-11-15〜2026-11-21' }, SCHOOLS).ok, false);
   assert.equal(cleanReport({ ...full, school: '広田教室' }, SCHOOLS).ok, false);
-  const r = cleanReport({ ...full, answers: { ...full.answers, progress: '120', m3: 'x' } }, SCHOOLS);
+  const r = cleanReport({ ...full, answers: { ...full.answers, progress: '120', m2: 'x' } }, SCHOOLS);
   assert.equal(r.ok, true);
-  assert.equal(r.ok && reportRow(r.report).length, 5);
+  assert.equal(r.ok && reportRow(r.report).length, 4);
 });
 
 test('cleanReport: 長すぎる文は上限で切る', () => {

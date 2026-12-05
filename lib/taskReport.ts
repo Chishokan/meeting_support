@@ -11,7 +11,7 @@
 export const TASK_REPORT_DEPT = '小中等部';
 
 export type TaskQuestion = {
-  key: 'm1' | 'm2' | 'other';
+  key: 'm1' | 'other';
   no: number;
   label: string;
   required: boolean;
@@ -23,12 +23,11 @@ export type TaskQuestion = {
 //  （次の報告から、新しい見出しの「重要タスク報告」シートが自動でできる。README の重要タスク報告の節）。
 //   2026-11-21〜：定期テストが終わったので、マイルストーンを「中1・2模試、レベル模試の動員率7割」と
 //   「冬期講習 外部生（中1・2年）の目標動員率3割完了」の2つにした（それまでは進行表・テ対外部・おは勉の3つ＋進行表の%）。
+//   2026-12-05〜：マイルストーンを「冬期 中1・2の外部申込数」の1つにした（模試動員・冬期動員率の2問はなくした）。
 export const QUESTIONS: TaskQuestion[] = [
-  { key: 'm1', no: 1, required: true, short: 'マイルストーン1（中1・2模試、レベル模試の動員率7割）の改善・工夫',
-    label: 'マイルストーン1（中1・2模試、レベル模試の動員率7割）をクリアするために実行した改善・工夫' },
-  { key: 'm2', no: 2, required: true, short: 'マイルストーン2（冬期講習 外部生の目標動員率3割）の改善・工夫',
-    label: 'マイルストーン2（冬期講習 外部生（中1・2年）の目標動員率3割完了）をクリアするために実行した改善・工夫' },
-  { key: 'other', no: 3, required: false, short: 'そのほかの報告・共有事項',
+  { key: 'm1', no: 1, required: true, short: 'マイルストーン（冬期 中1・2の外部申込数）の改善・工夫',
+    label: 'マイルストーン（冬期 中1・2の外部申込数）を伸ばすために実行した改善・工夫' },
+  { key: 'other', no: 2, required: false, short: 'そのほかの報告・共有事項',
     label: 'そのほか今週の報告・共有事項' },
 ];
 
