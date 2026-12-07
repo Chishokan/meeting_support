@@ -183,6 +183,7 @@ URL は **`/inquiry-board`**。会議DXのメニューには載せず、URL を�
 - データ定義・選択肢・集計: lib/inquiryRecords.ts ★列や選択肢を増やすときはここ
 - 保存: lib/inquiryStore.ts → apps_script/Code.gs の listInquiryRecords_ / saveInquiryRecord_ / deleteInquiryRecord_
 - 閲覧できる部門: lib/inquiryBoardAccess.ts（小中等部・管理部門。個人情報を含むため）
+- 経理の画面（/inquiry-board/keiri）は管理部門だけ。下記「経理（申込履歴と経理画面）」
 
 ### できること
 - 校舎タブ（日野校・駅前校・大野校・日宇校・県中・オンライン・その他・未分類）で切り替え、行を押すと編集パネルが開く（下記「編集パネル」）。
@@ -297,6 +298,36 @@ Vercel 本番で未設定なら画面に「未設定」と出る。
 - 日付は「YYYY-MM-DD」の文字列で持つ（列の書式を @ にしてある）。シート側で日付型に変えないこと
 - HP の問い合わせフォームは、通知メールを Apps Script で旧シートへ転記する仕組み（「メール転記」タブ）から、
   下の「HP フォームからの直接取り込み」に切り替える。切り替えたらメール転記は止める（二重登録になるため）
+
+### 経理（申込履歴と経理画面）
+HP の申込フォームから来た申込を月ごとに一覧にし、grow へ入力したかを「経理状況」で持つ画面。CRM の「請求管理」の置き換え。
+URL は **`/inquiry-board/keiri`**（ヘッダの「経理」タブ）。
+
+- 開ける人: 管理部門「総務・人事・支援・管理」だけ（lib/inquiry/keiriAccess.ts。タブ・ページ・API が同じ判定）。小中等部には出ない
+- 画面: app/(board)/inquiry-board/keiri/ ／ components/InquiryKeiriUI.tsx
+- API: app/api/inquiry-board/keiri/route.ts（GET＝一覧、PUT＝経理状況・経理メモ・決済方法・支払日だけを保存）／
+  app/api/inquiry-board/keiri/backfill/route.ts（過去の申込の取り込み）
+- データ定義・種別の判定・CSV: lib/inquiry/entries.ts ★列を増やすときはここと Code.gs の INQUIRY_ENTRY_HEADERS
+- 保存: lib/inquiry/entryStore.ts → apps_script/Code.gs の listInquiryRecords_（withEntries）/ saveInquiryEntry_ / importInquiryEntries_
+  → 台帳と同じスプレッドシートの「申込履歴」タブ（1申込1行。問合せID で台帳の行につながる。タブは最初の読み込みで自動で作られる）
+
+できること
+- 経理状況（未請求／請求済み／請求不要／差し戻し）を一覧でそのまま切り替える。「請求済み」にすると grow入力日・入力者が自動で入る。
+  「差し戻し」は経理メモが必須（教室の画面への表示は今後の対応。当面は教室へ直接連絡する）
+- 小学生／中学生のタブ、申込の月（既定は当月）、経理状況・校舎・申込フォームの絞り込み、検索、CSV（この画面の項目だけ）
+- 氏名を押すと詳細パネル。決済方法（通常／Stripe）と支払日もここで入れる（オンラインの申込は Stripe で始まる）
+- 追客の項目（連絡・体験・面談・結果）は出さない。氏名・連絡先の修正は台帳（教室の画面）で行う
+
+申込履歴ができるタイミング
+- HP フォームの取り込み（下記）で、申込のフォーム（講習会・模試・講座・入塾）が届いたとき。台帳への登録のあとで1行足す。
+  資料請求・お問い合わせ・相談・体験は申込履歴にしない（種別の判定は lib/inquiry/entries.ts の entryKindOf。フォーム名＝Webhook の `?form=` を優先）
+- 申込履歴への書き込みが失敗しても、台帳への取り込みは成功のまま（Vercel のログに `[INQUIRY_ENTRY_ERROR]`）
+- 公開より前に届いた申込は、経理画面の下の「過去の申込を取り込む」で、台帳の備考にある HP フォームの記録から起こす
+  （日付を選ぶ → 件数を確認 → 取り込む。何度実行しても二重にならない）
+
+**Apps Script の再デプロイが必要**：apps_script/Code.gs を貼り替えて新しいバージョンでデプロイする（dev・本番の両方）。
+再デプロイするまでは、経理画面に「Apps Script がまだ申込履歴に対応していません」と出て、申込履歴には何も書かれない
+（台帳と HP フォームの取り込みは今までどおり動く。古い Apps Script へ新しい action を送らないよう、アプリ側で確かめている）。
 
 ### HP フォームからの直接取り込み（WordPress → 台帳）
 WordPress の問い合わせフォームの送信先（Webhook）にこのアプリを指定すると、メールを介さず台帳に1件登録される。

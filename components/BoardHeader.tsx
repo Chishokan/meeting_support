@@ -2,13 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { canUseKeiri } from '@/lib/inquiry/keiriAccess';
 
 // 問合せ管理（/inquiry-board）専用のヘッダ。会議DXのサイドバーは使わない。
 // 画面の切り替え（台帳／AIに聞く）は門配管理などと同じ app-nav の見た目にそろえる。
 // 「AIに聞く」は旧・会議DXの「問い合わせQA」。同じ台帳を使い、使える部門も同じなのでここへ移した。
-const NAV = [
+// 「経理」は管理部門（総務・人事・支援・管理）にだけ出す（lib/inquiry/keiriAccess.ts。ページと API も同じ判定で守っている）。
+const NAV: { href: string; label: string; badge?: string; keiri?: boolean }[] = [
   { href: '/inquiry-board', label: '台帳' },
   { href: '/inquiry-board/qa', label: 'AIに聞く', badge: 'テスト中' },
+  { href: '/inquiry-board/keiri', label: '経理', keiri: true },
 ];
 
 export default function BoardHeader({ name, campus }: { name: string; campus: string }) {
@@ -24,7 +27,7 @@ export default function BoardHeader({ name, campus }: { name: string; campus: st
         <span className="board-title">智翔館 問合せ管理</span>
         <span className="board-sub">小中等部</span>
         <nav className="app-nav">
-          {NAV.map((n) => (
+          {NAV.filter((n) => !n.keiri || canUseKeiri(campus)).map((n) => (
             <Link key={n.href} href={n.href} className={`app-nav-item ${pathname === n.href ? 'active' : ''}`}>
               {n.label}
               {n.badge && <span className="app-nav-badge">{n.badge}</span>}

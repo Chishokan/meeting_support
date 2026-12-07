@@ -15,12 +15,18 @@
 // フォームの送信結果を「送信失敗」に書き換える。お客様の画面にエラーが出て、問い合わせが届いていない
 // ように見えてしまう。取り込みの失敗でフォーム送信まで失敗させないよう、結果は本文の ok で返し、
 // 失敗は Vercel のログに [INQUIRY_INTAKE_ERROR] として残す（通知メールは別に届くので手で登録できる）。
+//
+// 申込のフォーム（講習会・模試・講座・入塾）は、台帳への登録のあとで「申込履歴」にも1行足す（経理画面 /inquiry-board/keiri 用）。
+// 申込履歴への書き込みが失敗しても、台帳への取り込みは成功のまま返す（[INQUIRY_ENTRY_ERROR] をログに残すだけ）。
+// Apps Script が申込履歴に対応していない（再デプロイ前）あいだは、申込履歴には書かない。
 
-import { timingSafeEqual } from 'crypto';
-import { readFields, decideIntake, type IntakePayload } from '@/lib/inquiryIntake';
+import { randomUUID, timingSafeEqual } from 'crypto';
+import { readFields, decideIntake, stripFormBoilerplate, type IntakeFields, type IntakePayload } from '@/lib/inquiryIntake';
 import { validateInput } from '@/lib/inquiryRecords';
 import { fiscalPeriod, jstDate } from '@/lib/core/companyKnowledge';
-import { createRecord, listRecords, updateRecord } from '@/lib/inquiryStore';
+import { createRecord, nowJp, updateRecord } from '@/lib/inquiryStore';
+import { entryFromIntake } from '@/lib/inquiry/entries';
+import { createEntry, listWithEntries } from '@/lib/inquiry/entryStore';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -71,6 +77,43 @@ function nowHm(): string {
   return new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
 }
 
+/**
+ * 申込のフォームなら申込履歴に1行足す。台帳への登録が済んだあとに呼ぶ。
+ * ここで何が起きても取り込みの結果は変えない（例外も外へ出さない）。戻り値はログ用。
+ */
+async function addEntry(
+  supported: boolean, fields: IntakeFields, record: { id: string; campus: string }, today: string, hm: string,
+): Promise<string> {
+  if (!supported) return 'unsupported';
+  try {
+    const entry = entryFromIntake({
+      id: randomUUID(),
+      inquiryId: record.id,
+      formName: fields.formName,
+      course: fields.course,
+      consult: stripFormBoilerplate(fields.consult),
+      message: stripFormBoilerplate(fields.message),
+      extras: fields.extras,
+      submissionId: fields.submissionId,
+      todayIso: today,
+      timeHm: hm,
+      campus: record.campus,
+      ts: nowJp(),
+      user: INTAKE_USER,
+    });
+    if (!entry) return 'not_application';
+    const r = await createEntry(entry);
+    if (!r.ok) {
+      console.error('[INQUIRY_ENTRY_ERROR]', JSON.stringify({ reason: r.reason, kind: entry.kind, form: fields.formName }));
+      return 'error';
+    }
+    return r.duplicate ? 'duplicate' : entry.kind;
+  } catch (e) {
+    console.error('[INQUIRY_ENTRY_ERROR]', JSON.stringify({ reason: 'exception', message: e instanceof Error ? e.message : String(e) }));
+    return 'error';
+  }
+}
+
 async function handle(req: Request): Promise<Response> {
   if (!process.env.INQUIRY_INTAKE_TOKEN) {
     return Response.json({ ok: false, reason: 'intake_not_configured' }, { status: 503 });
@@ -90,10 +133,13 @@ async function handle(req: Request): Promise<Response> {
   // どの項目名で届いたかをログに残す（値は残さない）。ふりがな・学年が空で登録されるときの調査用
   const keys = Object.keys(payload).filter((k) => k !== 'token');
 
-  const list = await listRecords();
+  // 台帳と申込履歴を1回で読む。supported＝Apps Script が申込履歴に対応しているか
+  const list = await listWithEntries();
   if (!list.ok) return Response.json({ ok: false, reason: list.reason }, { status: 502 });
 
-  const decision = decideIntake(fields, list.items, todayIso(), nowHm());
+  const today = todayIso();
+  const hm = nowHm();
+  const decision = decideIntake(fields, list.items, today, hm);
 
   if (decision.action === 'skip') {
     console.log('[INQUIRY_INTAKE]', JSON.stringify({ action: 'skip', reason: decision.reason, submissionId: fields.submissionId, keys }));
@@ -106,13 +152,15 @@ async function handle(req: Request): Promise<Response> {
   if (decision.action === 'append') {
     const r = await updateRecord(decision.target.id, v.value, INTAKE_USER);
     if (!r.ok) return Response.json({ ok: false, reason: r.reason }, { status: 502 });
-    console.log('[INQUIRY_INTAKE]', JSON.stringify({ action: 'append', campus: r.item.campus, no: r.item.no, form: fields.formName, keys, kana: !!fields.kana, grade: !!fields.grade }));
+    const entry = await addEntry(list.supported, fields, r.item, today, hm);
+    console.log('[INQUIRY_INTAKE]', JSON.stringify({ action: 'append', campus: r.item.campus, no: r.item.no, form: fields.formName, keys, kana: !!fields.kana, grade: !!fields.grade, entry }));
     return Response.json({ ok: true, action: 'append', campus: r.item.campus, no: r.item.no, id: r.item.id });
   }
 
   const r = await createRecord(v.value, INTAKE_USER);
   if (!r.ok) return Response.json({ ok: false, reason: r.reason }, { status: 502 });
-  console.log('[INQUIRY_INTAKE]', JSON.stringify({ action: 'create', campus: r.item.campus, no: r.item.no, form: fields.formName, keys, kana: !!fields.kana, grade: !!fields.grade }));
+  const entry = await addEntry(list.supported, fields, r.item, today, hm);
+  console.log('[INQUIRY_INTAKE]', JSON.stringify({ action: 'create', campus: r.item.campus, no: r.item.no, form: fields.formName, keys, kana: !!fields.kana, grade: !!fields.grade, entry }));
   return Response.json({ ok: true, action: 'create', campus: r.item.campus, no: r.item.no, id: r.item.id });
 }
 

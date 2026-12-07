@@ -34,6 +34,12 @@
  *     ※ 画面からの更新は patch（変えた項目）と expect（開いた時点の値）付きで来る。変えた項目だけを書き、
  *       他の人が同じ項目を別の値に直していたら conflict を返す（saveInquiryRecord_）。
  *     ※ 旧スプレッドシートの行を台帳へ移すときは、GAS エディタで importLegacyInquiryBoard() を一度実行する（何度実行しても二重登録しない）。
+ *     ※ listInquiryRecords に withEntries:true を付けると、応答に entries（「申込履歴」タブの全件）が加わる。
+ *       アプリは entries があるときだけ、下の2つを呼ぶ（古い版は知らない action を会話ログへ書いてしまうため）。
+ *   - action:'saveInquiryEntry' / 'importInquiryEntries'
+ *                               … 問合せ管理の申込履歴（経理画面 /inquiry-board/keiri）→ 台帳と同じスプレッドシートの「申込履歴」タブに1申込1行
+ *     ※ 新規は entry（1行まるごと）。同じ受付ID・同じ人の同じ分の同じフォームが既にあれば足さない。
+ *       更新は entry.ID と patch（変えた項目）・expect（開いた時点の値）。衝突の決まりは台帳と同じ。
  *   - action:'getKenshuAnswer' / 'saveKenshuAnswer'
  *                               … 全体研修会アンケート（/kenshu）→ 「研修会アンケート」シートに1人1行（研修会×部門×氏名）。送り直すと上書き
  *   - action:'listGoals'        … 目標管理用 → 中等部会議議事録（GOALS_BOOK_ID）の「秋～冬行動計画」タブから月×校舎×指標の目標／実績を返す
@@ -82,6 +88,14 @@ var INQUIRY_DB_HEADERS = [
   'ID', '校舎', 'No.', '日付', '生徒氏名', 'ふりがな', '学校名', '学年', '電話番号', '媒体', '紹介者', '受講期',
   '連絡', '体験日', '体験', '入塾提案面談日', '本人OK', 'クローズ予定日', '結果', '入塾日', '備考',
   '保護者名', '郵便番号', '住所', 'メールアドレス', 'DM', '受付ID', '作成日時', '作成者', '更新日時', '更新者', '削除',
+];
+// 申込履歴（1申込1行。問合せID で台帳の行につなぐ）。台帳と同じスプレッドシートに作る。
+// ★lib/inquiry/entries.ts の ENTRY_FIELDS と同じ順に保つこと。末尾の「削除」は論理削除の印。
+var INQUIRY_ENTRY_SHEET = '申込履歴';
+var INQUIRY_ENTRY_HEADERS = [
+  'ID', '問合せID', '種別', '講座名', '希望コース', '申込日', '実施日', '経路', '受付ID', '受講コース', '開始月',
+  '経理への申し送り', '備考', '決済方法', '支払日', '経理状況', 'grow入力日', 'grow入力者', '経理メモ',
+  '作成日時', '作成者', '更新日時', '更新者', '削除',
 ];
 // 「今日の注意点」の AI の一言を日付×対象で残すタブ（台帳と同じスプレッドシートに作る）。
 // 1日1回まとめて生成し、その日は書き換えない。個人情報は入らない（氏名は「田○」にマスク済み）。
@@ -330,6 +344,9 @@ function doPost(e) {
     if (action === 'deleteInquiryRecord') {
       return json_(deleteInquiryRecord_(data));
     }
+
+    if (action === 'saveInquiryEntry') return json_(saveInquiryEntry_(data));
+    if (action === 'importInquiryEntries') return json_(importInquiryEntries_(data));
 
     if (action === 'getDailyAiNotes') {
       return json_(getDailyAiNotes_(data));
@@ -1763,18 +1780,29 @@ function listInquiryRecords_(data) {
   } catch (err) {
     return { ok: false, reason: 'db_open_failed', items: [] };
   }
-  if (sh.getLastRow() < 2) return { ok: true, items: [], fetchedAt: nowJp_() };
-  var col = dbColMap_(sh);
-  var values = sh.getDataRange().getValues();
   var items = [];
-  for (var r = 1; r < values.length; r++) {
-    var obj = dbRowToObj_(values[r], col);
-    if (!obj['ID']) continue;
-    if (obj['削除'] === '1') continue;
-    delete obj['削除'];
-    items.push(obj);
+  if (sh.getLastRow() >= 2) {
+    var col = dbColMap_(sh);
+    var values = sh.getDataRange().getValues();
+    for (var r = 1; r < values.length; r++) {
+      var obj = dbRowToObj_(values[r], col);
+      if (!obj['ID']) continue;
+      if (obj['削除'] === '1') continue;
+      delete obj['削除'];
+      items.push(obj);
+    }
   }
-  return { ok: true, items: items, fetchedAt: nowJp_() };
+  var out = { ok: true, items: items, fetchedAt: nowJp_() };
+  // 経理画面・HP フォームの取り込みは withEntries を付けて呼ぶ（台帳と申込履歴を1回で読むため）。
+  // entries があることが「この Apps Script は申込履歴に対応している」の印になる。
+  if (data && data.withEntries) {
+    try {
+      out.entries = listInquiryEntries_();
+    } catch (err) {
+      out.entriesError = String(err);
+    }
+  }
+  return out;
 }
 
 // 台帳の行番号（1始まり）を ID で探す。無ければ -1。
@@ -1909,6 +1937,218 @@ function deleteInquiryRecord_(data) {
     sh.getRange(row, col['更新日時'] + 1).setValue(nowJp_());
     sh.getRange(row, col['更新者'] + 1).setValue(String(data.user || ''));
     return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: 'db_open_failed:' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ===== 申込履歴（問合せ管理の経理画面 /inquiry-board/keiri の保存先） =========
+// 1申込1行。問合せID で台帳の行につなぐ。列はすべて文字列（申込日は「YYYY-MM-DD HH:MM」）。
+// 読み書きは見出し名で引く（列の追加に強くするため）。削除は「削除」列に 1 を立てる論理削除。
+
+function inquiryEntrySheet_() {
+  var id = INQUIRY_DB_ID || SPREADSHEET_ID;
+  var ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(INQUIRY_ENTRY_SHEET);
+  if (!sh) sh = ss.insertSheet(INQUIRY_ENTRY_SHEET);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, INQUIRY_ENTRY_HEADERS.length).setValues([INQUIRY_ENTRY_HEADERS]);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), INQUIRY_ENTRY_HEADERS.length).setNumberFormat('@');
+    return sh;
+  }
+  // 列が増えたときは、無い見出しを右端に足す（既存の列の位置は変えない）
+  var cur = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0];
+  var have = {};
+  for (var i = 0; i < cur.length; i++) have[String(cur[i]).trim()] = true;
+  for (var c = 0; c < INQUIRY_ENTRY_HEADERS.length; c++) {
+    var h = INQUIRY_ENTRY_HEADERS[c];
+    if (have[h]) continue;
+    var at = sh.getLastColumn() + 1;
+    sh.getRange(1, at).setValue(h);
+    sh.getRange(1, at, sh.getMaxRows(), 1).setNumberFormat('@');
+    have[h] = true;
+  }
+  return sh;
+}
+
+// 申込履歴のセル→文字列。Date が紛れ込んだら「YYYY-MM-DD HH:MM」（時刻が 00:00 なら日付だけ）にする。
+function entryCellStr_(v) {
+  if (v instanceof Date) {
+    var s = Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy-MM-dd HH:mm');
+    return s.slice(11) === '00:00' ? s.slice(0, 10) : s;
+  }
+  return String(v == null ? '' : v).trim();
+}
+
+function entryRowToObj_(row, col) {
+  var obj = {};
+  for (var i = 0; i < INQUIRY_ENTRY_HEADERS.length; i++) {
+    var h = INQUIRY_ENTRY_HEADERS[i];
+    obj[h] = col[h] === undefined ? '' : entryCellStr_(row[col[h]]);
+  }
+  return obj;
+}
+
+function entryObjToRow_(obj, col, width) {
+  var row = [];
+  for (var i = 0; i < width; i++) row.push('');
+  for (var j = 0; j < INQUIRY_ENTRY_HEADERS.length; j++) {
+    var h = INQUIRY_ENTRY_HEADERS[j];
+    if (col[h] === undefined) continue;
+    row[col[h]] = obj[h] == null ? '' : String(obj[h]);
+  }
+  return row;
+}
+
+// 同じ申込かを見分けるキー（lib/inquiry/entries.ts の entryKey と同じ）。
+function entryKey_(obj) {
+  return [obj['問合せID'] || '', obj['申込日'] || '', obj['講座名'] || ''].join('|');
+}
+
+// 申込履歴の全件（削除済みは除く）。台帳の読み込み（listInquiryRecords_ の withEntries）から呼ぶ。
+function listInquiryEntries_() {
+  var sh = inquiryEntrySheet_();
+  var items = [];
+  if (sh.getLastRow() < 2) return items;
+  var col = dbColMap_(sh);
+  var values = sh.getDataRange().getValues();
+  for (var r = 1; r < values.length; r++) {
+    var obj = entryRowToObj_(values[r], col);
+    if (!obj['ID'] || obj['削除'] === '1') continue;
+    delete obj['削除'];
+    items.push(obj);
+  }
+  return items;
+}
+
+// patch のうち、アプリから直してよい項目（ID・問合せID・作成/更新の記録・削除は除く）。
+function entryPatchKeys_(patch) {
+  var skip = { 'ID': 1, '問合せID': 1, '作成日時': 1, '作成者': 1, '更新日時': 1, '更新者': 1, '削除': 1 };
+  var keys = [];
+  for (var h in patch) {
+    if (!skip[h] && INQUIRY_ENTRY_HEADERS.indexOf(h) !== -1) keys.push(h);
+  }
+  return keys;
+}
+
+// 新規（ID が申込履歴に無い）なら追加、あれば data.patch の項目だけを書く。
+//   新規：同じ受付ID、または同じ人の同じ分の同じフォーム（entryKey_）が既にあれば足さず、既にある行を返す（duplicate:true）。
+//   更新：data.expect（その項目の開いた時点の値）と違う値に他の人が直していたら conflict を返す。
+function saveInquiryEntry_(data) {
+  var ent = data.entry || {};
+  var id = String(ent['ID'] || '').trim();
+  if (!id) return { ok: false, reason: 'bad_id' };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sh = inquiryEntrySheet_();
+    var col = dbColMap_(sh);
+    var width = Math.max(sh.getLastColumn(), INQUIRY_ENTRY_HEADERS.length);
+    var values = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, width).getValues() : [];
+    var ts = nowJp_();
+    var row = -1;
+    var cur = null;
+    var intakeId = String(ent['受付ID'] || '').trim();
+    var key = entryKey_(ent);
+    var dup = null;
+    for (var i = 0; i < values.length; i++) {
+      var o = entryRowToObj_(values[i], col);
+      if (!o['ID']) continue;
+      if (o['ID'] === id) { row = i + 2; cur = o; break; }
+      if (o['削除'] === '1') continue;
+      if (!dup && ((intakeId && o['受付ID'] === intakeId) || entryKey_(o) === key)) dup = o;
+    }
+
+    if (row === -1) {
+      if (data.patch) return { ok: false, reason: 'not_found' };
+      if (!String(ent['問合せID'] || '').trim()) return { ok: false, reason: 'invalid' };
+      if (dup) {
+        delete dup['削除'];
+        return { ok: true, item: dup, duplicate: true };
+      }
+      if (!ent['作成日時']) ent['作成日時'] = ts;
+      if (!ent['作成者']) ent['作成者'] = ent['更新者'] || '';
+      ent['更新日時'] = ts;
+      ent['削除'] = '';
+      var newRow = sh.getLastRow() + 1;
+      sh.getRange(newRow, 1, 1, width).setNumberFormat('@').setValues([entryObjToRow_(ent, col, width)]);
+      delete ent['削除'];
+      return { ok: true, item: ent };
+    }
+
+    if (cur['削除'] === '1') return { ok: false, reason: 'not_found' };
+    var patch = data.patch && typeof data.patch === 'object' ? data.patch : {};
+    var expect = data.expect || {};
+    var keys = entryPatchKeys_(patch);
+    var conflicts = [];
+    for (var k = 0; k < keys.length; k++) {
+      var h = keys[k];
+      if (expect[h] === undefined) continue;
+      var now = entryCellStr_(cur[h]);
+      if (now !== entryCellStr_(expect[h]) && now !== entryCellStr_(patch[h])) conflicts.push(h);
+    }
+    delete cur['削除'];
+    if (conflicts.length) return { ok: false, reason: 'conflict', conflicts: conflicts, item: cur };
+    if (!keys.length) return { ok: true, item: cur };
+    for (var m = 0; m < keys.length; m++) cur[keys[m]] = patch[keys[m]] == null ? '' : String(patch[keys[m]]);
+    cur['更新日時'] = ts;
+    cur['更新者'] = String(ent['更新者'] || '');
+    cur['削除'] = '';
+    sh.getRange(row, 1, 1, width).setNumberFormat('@').setValues([entryObjToRow_(cur, col, width)]);
+    delete cur['削除'];
+    return { ok: true, item: cur };
+  } catch (err) {
+    return { ok: false, reason: 'db_open_failed:' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 申込をまとめて足す（経理画面の「過去の申込を取り込む」）。既にある申込（同じ ID・同じ entryKey_）は足さない。
+// 何度実行しても二重にならない。
+function importInquiryEntries_(data) {
+  var list = Array.isArray(data.entries) ? data.entries : [];
+  if (!list.length) return { ok: true, added: 0, skipped: 0 };
+  if (list.length > 2000) return { ok: false, reason: 'too_many' };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = inquiryEntrySheet_();
+    var col = dbColMap_(sh);
+    var width = Math.max(sh.getLastColumn(), INQUIRY_ENTRY_HEADERS.length);
+    var values = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, width).getValues() : [];
+    var ids = {};
+    var keys = {};
+    for (var i = 0; i < values.length; i++) {
+      var o = entryRowToObj_(values[i], col);
+      if (!o['ID']) continue;
+      ids[o['ID']] = true;
+      if (o['削除'] !== '1') keys[entryKey_(o)] = true;
+    }
+    var ts = nowJp_();
+    var rows = [];
+    var skipped = 0;
+    for (var j = 0; j < list.length; j++) {
+      var ent = list[j] || {};
+      var id = String(ent['ID'] || '').trim();
+      var key = entryKey_(ent);
+      if (!id || !String(ent['問合せID'] || '').trim() || ids[id] || keys[key]) { skipped++; continue; }
+      ids[id] = true;
+      keys[key] = true;
+      if (!ent['作成日時']) ent['作成日時'] = ts;
+      ent['更新日時'] = ent['更新日時'] || ts;
+      ent['削除'] = '';
+      rows.push(entryObjToRow_(ent, col, width));
+    }
+    if (rows.length) {
+      sh.getRange(sh.getLastRow() + 1, 1, rows.length, width).setNumberFormat('@').setValues(rows);
+    }
+    return { ok: true, added: rows.length, skipped: skipped };
   } catch (err) {
     return { ok: false, reason: 'db_open_failed:' + err };
   } finally {
