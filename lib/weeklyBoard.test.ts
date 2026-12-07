@@ -165,3 +165,53 @@ test('pathLabel: 競合のセルの名前', () => {
   assert.equal(pathLabel('budget', shared), '予算');
   assert.equal(pathLabel('checks.a', shared), 'KKTS ■UP/DOWN TEL');
 });
+
+// ---- はじめの値 ----
+import { startingBoards } from './weeklyBoard.ts';
+import { seedWeeks } from './weeklyBoardSeed.ts';
+
+test('seedWeeks: スプレッドシートの 12/8 の表を写している', () => {
+  const w = seedWeeks('RED個別');
+  assert.deepEqual(w.map((x) => x.day), ['2026-12-01', '2026-12-08']);
+  const b = w[1].board;
+  assert.equal(campusTotal(b.campuses['西海大島教室']), 46);
+  assert.equal(campusTotal(b.campuses['広田教室']), 77);
+  assert.equal(shortfall(b.campuses['ネクスタ']), -5);
+  assert.equal(b.campuses['大野教室'].inquiries, '4');
+  assert.equal(b.campuses['京町教室'].inquiries, '');
+  assert.match(b.campuses['京町教室'].memo, /清水・横石・朝長/);
+  assert.equal(b.shared.thisWeek.length, 9);
+  // 大野教室は 6 項目に☑（12/8 のタブ）
+  assert.equal(Object.keys(b.campuses['大野教室'].checks).length, 6);
+  assert.equal(Object.keys(b.campuses['西海大島教室'].checks).length, 0);
+  assert.deepEqual(seedWeeks('小中等部'), []);
+});
+
+test('startingBoards: 同じ週の写した表はそのまま（☑も）。前の週は写した前の週', () => {
+  const seeds = seedWeeks('RED個別');
+  const r = startingBoards(null, seeds, '2026-12-08');
+  assert.equal(r.init, seeds[1].board);
+  assert.equal(r.prev, seeds[0].board);
+});
+
+test('startingBoards: 次の週は、保存した表が無ければ写した表から引き継ぐ（☑は外す）', () => {
+  const seeds = seedWeeks('RED個別');
+  const r = startingBoards(null, seeds, '2026-12-15');
+  assert.equal(r.prev, seeds[1].board);
+  assert.equal(r.init?.campuses['西海大島教室'].grades['中3'], '18');
+  assert.deepEqual(r.init?.campuses['大野教室'].checks, {});
+  assert.equal(r.init?.shared.thisWeek[0].id, seeds[1].board.shared.nextWeek[0].id);
+});
+
+test('startingBoards: アプリに保存した前の週のほうが新しければ、そちらを使う', () => {
+  const seeds = seedWeeks('RED個別');
+  const saved = { day: '2026-12-15', board: boardFromRows('RED個別', [row('大野教室', { grades: { 中3: '25' } })]) };
+  const r = startingBoards(saved, seeds, '2026-12-22');
+  assert.equal(r.prev, saved.board);
+  assert.equal(r.init?.campuses['大野教室'].grades['中3'], '25');
+  // 写した週の表より古い保存なら、写した表を使う
+  const old = { day: '2026-11-24', board: saved.board };
+  assert.equal(startingBoards(old, seeds, '2026-12-15').prev, seeds[1].board);
+  // 写した表の無い部門・何も無いとき
+  assert.deepEqual(startingBoards(null, [], '2026-12-15'), { prev: null, init: null });
+});
