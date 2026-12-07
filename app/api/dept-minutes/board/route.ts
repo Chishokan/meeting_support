@@ -6,14 +6,15 @@ import {
   applyOps,
   boardCampuses,
   boardFromRows,
-  carryOver,
   cleanEntry,
   cleanOps,
   cleanShared,
   emptyEntry,
   hasWeeklyBoard,
+  startingBoards,
   type CampusEntry,
 } from '@/lib/weeklyBoard';
+import { seedWeeks } from '@/lib/weeklyBoardSeed';
 import {
   boardStoreReady,
   listBoardRows,
@@ -50,6 +51,13 @@ async function meetingOf(id: string, rows: StoredRow[]): Promise<{ dept: string;
   return { dept: row.campus, day: meetingDay(row.date, row.ts) };
 }
 
+// 保存していない教室・項目に見せる値と、前の週の表（アプリに保存した表と、スプレッドシートから写した週から決める）。
+async function starting(dept: string, id: string, day: string) {
+  const prevRows = await previousBoardRows(dept, id, day);
+  const saved = prevRows.length > 0 ? { day: prevRows[0].day, board: boardFromRows(dept, prevRows) } : null;
+  return startingBoards(saved, seedWeeks(dept), day);
+}
+
 const editedOf = (r: StoredRow) => ({ by: r.updatedBy, at: r.updatedAt, rev: r.rev });
 
 export async function GET(req: Request) {
@@ -74,11 +82,11 @@ export async function GET(req: Request) {
     if (!hasWeeklyBoard(m.dept)) return json({ ok: false, reason: 'no_board' }, 404);
     if (!allowed(session, m.dept)) return json({ ok: false, reason: 'forbidden' }, 403);
 
-    const prevRows = await previousBoardRows(m.dept, id, m.day);
-    const prev = prevRows.length > 0 ? boardFromRows(m.dept, prevRows) : null;
+    const start = await starting(m.dept, id, m.day);
+    const prev = start.prev;
     const saved = rows.length > 0;
-    // まだ誰も触っていない教室・KKTS の項目は、前の週から引き継いだ値を見せる
-    const init = prev ? carryOver(prev) : boardFromRows(m.dept, []);
+    // まだ誰も触っていない教室・KKTS の項目は、前の週から引き継いだ値（またはスプレッドシートから写した値）を見せる
+    const init = start.init ?? boardFromRows(m.dept, []);
     const mine = boardFromRows(m.dept, rows);
     const has = new Set(rows.map((r) => r.campus));
     const board = {
@@ -135,8 +143,7 @@ export async function PUT(req: Request) {
       if (cur) base = cleanEntry(cur.data);
       else {
         if (!init) {
-          const prevRows = await previousBoardRows(m.dept, id, m.day);
-          init = prevRows.length > 0 ? carryOver(boardFromRows(m.dept, prevRows)).campuses[campus] ?? emptyEntry() : emptyEntry();
+          init = (await starting(m.dept, id, m.day)).init?.campuses[campus] ?? emptyEntry();
         }
         base = init;
       }

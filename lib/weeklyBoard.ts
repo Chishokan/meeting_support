@@ -362,3 +362,35 @@ export function pathLabel(path: string, shared: BoardShared): string {
   }
   return path;
 }
+
+// ---- はじめの値（前の週の表・スプレッドシートから写した週） ----
+
+const dayNum = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000 : NaN);
+
+/** 同じ週の会議とみなす開催日のずれ（日）。 */
+export const SAME_WEEK_DAYS = 3;
+
+/**
+ * 表をまだ保存していない教室・項目に見せる値（init）と、増減の色に使う「前の週」（prev）を決める。
+ *   saved … アプリに保存してある、この会議より前でいちばん新しい表（無ければ null）
+ *   seeds … スプレッドシートから写した週（lib/weeklyBoardSeed.ts）
+ *   day   … この会議の開催日（読めなければ空）
+ * この会議と同じ週に写した表があれば、それをそのまま使う（☑も）。前の週は、保存した表と写した表のうち新しいほう。
+ */
+export function startingBoards(
+  saved: { day: string; board: Board } | null,
+  seeds: { day: string; board: Board }[],
+  day: string,
+): { prev: Board | null; init: Board | null } {
+  const d = dayNum(day);
+  const known = !Number.isNaN(d);
+  const sameWeek = known ? seeds.find((s) => Math.abs(dayNum(s.day) - d) <= SAME_WEEK_DAYS) : undefined;
+  const earlier = known ? seeds.filter((s) => dayNum(s.day) < d - SAME_WEEK_DAYS) : saved ? [] : seeds;
+  let prev = saved;
+  for (const s of earlier) {
+    if (!prev || Number.isNaN(dayNum(prev.day)) || dayNum(s.day) > dayNum(prev.day)) prev = s;
+  }
+  // 保存した前の週が、写した同じ週の表より新しいことはない（同じ週なら写した表が今週分）
+  const init = sameWeek ? sameWeek.board : prev ? carryOver(prev.board) : null;
+  return { prev: prev?.board ?? null, init };
+}
