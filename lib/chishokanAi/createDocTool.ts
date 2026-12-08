@@ -14,6 +14,11 @@ export const CREATE_DOC_TOOL = {
     properties: {
       title: { type: 'string', description: '文書の題名（80文字まで。例：冬期講習 外部生募集計画（駅前校））' },
       markdown: { type: 'string', description: '本文（Markdown。30,000文字まで）' },
+      page: {
+        type: 'string',
+        enum: ['A4縦', 'A4横'],
+        description: '用紙（既定：A4縦）。列の多い表（行動計画・日程表など）や「A4で1枚に」と頼まれた横長の表は A4横。余白は狭め（15mm）にする',
+      },
     },
     required: ['title', 'markdown'],
   },
@@ -40,13 +45,17 @@ export function stripReplyLines(markdown: string): string {
 }
 
 /** AIが渡した入力を確かめる。問題があれば、AIに返す理由の文を返す。 */
-export function checkDocInput(input: Record<string, unknown>): { ok: true; title: string; markdown: string } | { ok: false; message: string } {
+export const DOC_PAGES = ['A4縦', 'A4横'] as const;
+export type DocPage = (typeof DOC_PAGES)[number];
+
+export function checkDocInput(input: Record<string, unknown>): { ok: true; title: string; markdown: string; page: DocPage } | { ok: false; message: string } {
   const title = typeof input?.title === 'string' ? input.title.trim() : '';
   const markdown = typeof input?.markdown === 'string' ? stripReplyLines(input.markdown) : '';
   if (!title) return { ok: false, message: '題名がありません。' };
   if (!markdown.trim()) return { ok: false, message: '本文がありません。' };
   if (markdown.length > MAX_BODY) return { ok: false, message: `本文が長すぎます（${MAX_BODY}文字まで）。要点を絞ってください。` };
-  return { ok: true, title: title.slice(0, MAX_TITLE), markdown };
+  const page: DocPage = input?.page === 'A4横' ? 'A4横' : 'A4縦';
+  return { ok: true, title: title.slice(0, MAX_TITLE), markdown, page };
 }
 
 /** Google ドキュメントの URL から、Word・PDF でダウンロードするリンク（職員が「Word で」と頼んだとき用）。 */

@@ -36,3 +36,15 @@ test('Word・PDF でダウンロードするリンク', async () => {
   assert.match(t, /format=pdf/);
   assert.equal(exportLinks('https://example.com/x'), '');
 });
+
+test('用紙：A4横を指定でき、既定は A4縦', () => {
+  const a = checkDocInput({ title: 't', markdown: '本文', page: 'A4横' });
+  const b = checkDocInput({ title: 't', markdown: '本文' });
+  const c = checkDocInput({ title: 't', markdown: '本文', page: 'B4' });
+  assert.ok(a.ok && b.ok && c.ok);
+  if (a.ok && b.ok && c.ok) {
+    assert.equal(a.page, 'A4横');
+    assert.equal(b.page, 'A4縦');
+    assert.equal(c.page, 'A4縦');
+  }
+});

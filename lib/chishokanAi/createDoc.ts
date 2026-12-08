@@ -45,7 +45,7 @@ export async function runCreateDoc(input: Record<string, unknown>, who: { campus
       images.push({ base64: '', width: 0, height: 0, caption: fig.figures[i].caption ?? '' });
     }
   }
-  const j = await callGas({ action: 'createAiDoc', title: c.title, markdown: fig.markdown, images, campus: who.campus, user: who.user }, signal);
+  const j = await callGas({ action: 'createAiDoc', title: c.title, markdown: fig.markdown, images, page: c.page, campus: who.campus, user: who.user }, signal);
   // 再デプロイ前の Apps Script は未知の action に ok だけ返すので、saved の印が無ければ未対応とみなす。
   if (!j.ok || j.saved !== 'aiDoc' || typeof j.url !== 'string') {
     const why = j.ok ? 'Apps Script が古いままです（再デプロイが必要）' : REASONS[String(j.reason)] ?? '文書を作れませんでした';

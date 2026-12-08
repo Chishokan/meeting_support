@@ -3011,6 +3011,16 @@ function aiShare_(file) {
   return err;
 }
 
+// 用紙を A4（縦・横）にして、余白を 15mm にする（2026-12-08。「A4で1枚に」に応えるため。既定は A4縦）
+function aiPageSetup_(body, page) {
+  var A4W = 595.28, A4H = 841.89, M = 42.52; // pt（15mm）
+  try {
+    if (String(page || '') === 'A4横') { body.setPageWidth(A4H); body.setPageHeight(A4W); }
+    else { body.setPageWidth(A4W); body.setPageHeight(A4H); }
+    body.setMarginTop(M); body.setMarginBottom(M); body.setMarginLeft(M); body.setMarginRight(M);
+  } catch (e) {}
+}
+
 function createAiDoc_(data) {
   var title = String(data.title || '').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 80);
   var md = String(data.markdown || '');
@@ -3030,6 +3040,7 @@ function createAiDoc_(data) {
     Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm') + '）。数字・日付・方針は担当者が確認してから使ってください。')
     .setItalic(true);
   aiAppendMarkdown_(body, md, Array.isArray(data.images) ? data.images : []);
+  aiPageSetup_(body, data.page);
   // DocumentApp.create の最初の空段落を消す
   try { if (body.getNumChildren() > 1 && body.getChild(0).asText().getText() === '') body.removeChild(body.getChild(0)); } catch (e) {}
   doc.saveAndClose();
