@@ -1,14 +1,15 @@
 'use client';
 
 // 問合せ管理の経理画面（/inquiry-board/keiri）。CRM の「請求管理」の置き換え。
-// HP の申込フォームから来た申込を月ごとに一覧にし、grow へ入力したかを「経理状況」で持つ。
+// HP の申込フォームから来た申込を新しい順に一覧にし、grow へ入力したかを「経理状況」で持つ。
+// 経理状況の切り替えは、押した時点で表示を変えてから保存する（保存に失敗したら元に戻して知らせる）。
 // ここから書けるのは経理状況・経理メモ・決済方法・支払日だけ（API も同じ決まり）。
 // 氏名・連絡先の修正は台帳（教室の画面）で行う。
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  KEIRI_STATUSES, PAY_METHODS, keiriCsv, monthOfEntry, shortAppliedAt,
-  type KeiriEdit, type KeiriRow,
+  KEIRI_STATUSES, PAY_METHODS, courseOf, keiriCsv, mergeSavedEntry, monthOfEntry, noteItems, optimisticRow, shortAppliedAt,
+  type InquiryEntry, type KeiriEdit, type KeiriRow,
 } from '@/lib/inquiry/entries';
 
 type ListRes =
@@ -28,9 +29,17 @@ const REASON_TEXT: Record<string, string> = {
   unauthorized: 'ログインし直してください。',
   not_found: 'その申込は見つかりませんでした。',
   invalid: '入力内容を確認してください。',
-  conflict: '他の人が先に同じ項目を変更していたため、保存できませんでした。最新の内容を表示しています。',
+  conflict: '他の人が先に同じ項目を変更していたため、保存できませんでした。最新の内容に戻しています。',
   entries_not_supported:
     'Apps Script がまだ申込履歴に対応していません。apps_script/Code.gs を Apps Script に貼り替えて、新しいバージョンでデプロイしてください（README「経理画面」）。',
+};
+
+// 保存に失敗したときの文言（読み込みの文言と分ける）
+const SAVE_REASON_TEXT: Record<string, string> = {
+  ...REASON_TEXT,
+  upstream_error: '保存できませんでした。表示を元に戻しました。もう一度お試しください。',
+  network_error: '保存できませんでした。表示を元に戻しました。通信の状態を確認してください。',
+  db_open_failed: '保存できませんでした（台帳スプレッドシートを開けません）。表示を元に戻しました。',
 };
 
 type Level = 'all' | 'elementary' | 'junior';
@@ -41,8 +50,6 @@ const LEVELS: { key: Level; label: string }[] = [
 ];
 
 const STATUS_CLS: Record<string, string> = { 未請求: 'todo', 請求済み: 'done', 請求不要: 'skip', 差し戻し: 'back' };
-// 一覧の並び：未請求 → 差し戻し → 請求済み → 請求不要。その中で新しい申込から
-const STATUS_ORDER: Record<string, number> = { 未請求: 0, 差し戻し: 1, 請求済み: 2, 請求不要: 3 };
 
 const editOf = (r: KeiriRow): KeiriEdit => ({ keiriStatus: r.keiriStatus, keiriMemo: r.keiriMemo, payMethod: r.payMethod, paidDate: r.paidDate });
 const ymLabel = (ym: string) => `${Number(ym.slice(0, 4))}年${Number(ym.slice(5, 7))}月`;
@@ -63,14 +70,15 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
   const [backend, setBackend] = useState<'sheet' | 'local' | ''>('');
   const [today, setToday] = useState('');
   const [level, setLevel] = useState<Level>('all');
-  const [month, setMonth] = useState<string | null>(null); // null＝まだ決めていない（読み込み後に当月にする）、''＝すべての月
+  const [month, setMonth] = useState(''); // ''＝すべての月（既定）。月は絞り込みの1つ
   const [status, setStatus] = useState('');
   const [campus, setCampus] = useState('');
   const [form, setForm] = useState('');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState('');
   const [message, setMessage] = useState('');
-  const [savingId, setSavingId] = useState('');
+  const [messageErr, setMessageErr] = useState(false);
+  const [savingIds, setSavingIds] = useState<string[]>([]); // 保存の応答を待っている申込（複数を同時に保存できる）
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -86,7 +94,6 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
         setFetchedAt(j.fetchedAt);
         setBackend(j.backend);
         setToday(j.today);
-        setMonth((m) => (m === null ? j.today.slice(0, 7) : m));
       }
     } catch {
       setReason('network_error');
@@ -126,13 +133,13 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
       if (campus && r.campus !== campus) return false;
       if (form && r.courseName !== form) return false;
       if (q) {
-        const hay = [r.studentName, r.kana, r.guardianName, r.guardianKana, r.phone, r.school, r.wish].join('').replace(/[\s　]/g, '');
+        const hay = [r.studentName, r.kana, r.guardianName, r.guardianKana, r.phone, r.school, courseOf(r)].join('').replace(/[\s　]/g, '');
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-    return list.sort((a, b) =>
-      (STATUS_ORDER[a.keiriStatus] ?? 9) - (STATUS_ORDER[b.keiriStatus] ?? 9) || (a.appliedAt < b.appliedAt ? 1 : a.appliedAt > b.appliedAt ? -1 : 0));
+    // 常に申込日の新しい順（経理状況では並べ替えない。切り替えても行が動かない）
+    return list.sort((a, b) => (a.appliedAt < b.appliedAt ? 1 : a.appliedAt > b.appliedAt ? -1 : 0));
   }, [scoped, status, campus, form, query]);
 
   const levelCounts = useMemo(() => {
@@ -146,36 +153,49 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
 
   const open = rows.find((r) => r.id === openId) ?? null;
 
-  /** 保存。成功したら true。 */
+  const note = (text: string, err = false) => { setMessage(text); setMessageErr(err); };
+
+  /**
+   * 保存。押した時点で表示を変え（応答を待たない）、失敗したら元に戻して知らせる。成功したら true。
+   * 保存中の行は続けて変えられない（先の保存が届く前に次を送ると、衝突と判定されるため）。
+   */
   async function save(row: KeiriRow, next: KeiriEdit): Promise<boolean> {
-    setSavingId(row.id);
-    setMessage('');
+    const who = row.studentName ? `${row.studentName}さんの申込：` : '';
+    const put = (id: string, to: KeiriRow | ((r: KeiriRow) => KeiriRow)) =>
+      setRows((prev) => prev.map((r) => (r.id === id ? (typeof to === 'function' ? to(r) : to) : r)));
+    note('');
+    setSavingIds((ids) => [...ids, row.id]);
+    put(row.id, (r) => optimisticRow(r, next, name, today));
     try {
       const res = await fetch('/api/inquiry-board/keiri', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: row.id, base: editOf(row), ...next }),
       });
-      const j = await res.json().catch(() => null) as { ok?: boolean; reason?: string; errors?: string[]; row?: KeiriRow } | null;
-      if (!j?.ok || !j.row) {
-        setMessage(j?.errors?.length ? j.errors.join('／') : REASON_TEXT[j?.reason ?? ''] ?? '保存できませんでした。');
-        if (j?.reason === 'conflict' || j?.reason === 'not_found') void load();
+      const j = await res.json().catch(() => null) as
+        { ok?: boolean; reason?: string; errors?: string[]; row?: KeiriRow | null; entry?: InquiryEntry } | null;
+      if (!j?.ok || (!j.row && !j.entry)) {
+        // 元に戻す（衝突のときは、サーバが返した最新の行にする）
+        put(row.id, j?.row ?? row);
+        note(who + (j?.errors?.length ? j.errors.join('／') : SAVE_REASON_TEXT[j?.reason ?? ''] ?? '保存できませんでした。表示を元に戻しました。もう一度お試しください。'), true);
+        if (j?.reason === 'not_found' || (j?.reason === 'conflict' && !j.row)) void load();
         return false;
       }
-      const saved = j.row;
-      setRows((prev) => prev.map((r) => (r.id === saved.id ? saved : r)));
+      const { row: savedRow, entry } = j;
+      put(row.id, (r) => savedRow ?? (entry ? mergeSavedEntry(r, entry) : r));
       return true;
     } catch {
-      setMessage('保存できませんでした。通信の状態を確認してください。');
+      put(row.id, row);
+      note(`${who}保存できませんでした。表示を元に戻しました。通信の状態を確認してください。`, true);
       return false;
     } finally {
-      setSavingId('');
+      setSavingIds((ids) => ids.filter((x) => x !== row.id));
     }
   }
 
   function changeStatusInline(row: KeiriRow, v: string) {
     // 差し戻しは経理メモが必須なので、詳細を開いて書いてもらう
-    if (v === '差し戻し' && !row.keiriMemo) { setOpenId(row.id); setMessage('差し戻しにするときは、詳細で経理メモを書いてから保存してください。'); return; }
+    if (v === '差し戻し' && !row.keiriMemo) { setOpenId(row.id); note('差し戻しにするときは、詳細で経理メモを書いてから保存してください。'); return; }
     void save(row, { ...editOf(row), keiriStatus: v });
   }
 
@@ -205,7 +225,7 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
     <div className="ib kr">
       {backend === 'local' && <p className="ib-note ib-note-dev">開発用のローカル保存で動いています（.data/inquiry-entries.json）。</p>}
       {reason && <p className="ib-note ib-note-err">{REASON_TEXT[reason] ?? `読み込みに失敗しました（${reason}）。`}</p>}
-      {message && <p className="ib-note" role="status">{message}</p>}
+      {message && <p className={`ib-note ${messageErr ? 'ib-note-err' : ''}`} role={messageErr ? 'alert' : 'status'}>{message}</p>}
 
       <div className="kr-top">
         <div className="ib-tabs" role="tablist" aria-label="学年の区分">
@@ -215,13 +235,6 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
             </button>
           ))}
         </div>
-        <label className="kr-month">
-          申込の月
-          <select value={month ?? ''} onChange={(e) => setMonth(e.target.value)}>
-            <option value="">すべての月</option>
-            {months.map((m) => <option key={m} value={m}>{ymLabel(m)}</option>)}
-          </select>
-        </label>
       </div>
 
       <div className="ib-summary">
@@ -233,6 +246,10 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
       </div>
 
       <div className="ib-toolbar">
+        <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="申込の月で絞り込む">
+          <option value="">申込の月：すべて</option>
+          {months.map((m) => <option key={m} value={m}>{ymLabel(m)}</option>)}
+        </select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="経理状況で絞り込む">
           <option value="">経理状況：すべて</option>
           {KEIRI_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -251,7 +268,7 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
       </div>
 
       <div className="ib-list-head">
-        <span>{shown.length}件（未請求と差し戻しを上に表示）</span>
+        <span>{shown.length}件（申込日の新しい順）</span>
         <span>{fetchedAt && `取得 ${fetchedAt}`}</span>
       </div>
 
@@ -277,25 +294,27 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
                   <select
                     className={`kr-status st-${STATUS_CLS[r.keiriStatus] ?? 'todo'}`}
                     value={r.keiriStatus}
-                    disabled={savingId === r.id}
+                    disabled={savingIds.includes(r.id)}
                     onChange={(e) => changeStatusInline(r, e.target.value)}
                     aria-label={`${r.studentName || '氏名なし'}さんの経理状況`}
                   >
                     {KEIRI_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
-                  {r.keiriStatus === '請求済み' && r.growDate && <small className="kr-sub">{shortAppliedAt(r.growDate)} {r.growBy}</small>}
+                  {savingIds.includes(r.id)
+                    ? <small className="kr-sub kr-saving" role="status">保存中…</small>
+                    : r.keiriStatus === '請求済み' && r.growDate && <small className="kr-sub">{shortAppliedAt(r.growDate)} {r.growBy}</small>}
                 </td>
                 <td className="ib-date">{shortAppliedAt(r.appliedAt)}</td>
                 <td>
-                  <button type="button" className="kr-name" onClick={() => { setMessage(''); setOpenId(r.id); }}>
+                  <button type="button" className="kr-name" onClick={() => { note(''); setOpenId(r.id); }}>
                     {r.studentName || (r.found ? '（氏名なし）' : '（台帳の行が見つかりません）')}
                   </button>
-                  {r.sibling && <span className="kr-chip">兄弟</span>}
+                  {r.sibling && <span className="kr-chip" title={`同じ電話番号の別の生徒：${r.siblingNames.join('、')}`}>兄弟</span>}
                   {r.kana && <small className="kr-sub">{r.kana}</small>}
                 </td>
                 <td>{r.grade}</td>
                 <td>{r.campus}{r.no ? <small className="kr-sub">#{r.no}</small> : null}</td>
-                <td className="kr-wrap">{r.courseName || r.kind}{r.wish && <small className="kr-sub">{r.wish}</small>}</td>
+                <td className="kr-wrap">{r.courseName || r.kind}{courseOf(r) && <small className="kr-sub">{courseOf(r)}</small>}</td>
                 <td>{r.guardianName}{r.phone && <small className="kr-sub">{r.phone}</small>}</td>
                 <td>{r.payMethod || '通常'}{r.paidDate && <small className="kr-sub">入金 {shortAppliedAt(r.paidDate)}</small>}</td>
                 <td className="kr-wrap">{r.keiriMemo}</td>
@@ -322,13 +341,15 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
         <DetailPanel
           key={open.id}
           row={open}
-          saving={savingId === open.id}
+          saving={savingIds.includes(open.id)}
           message={message}
-          onClose={() => { setOpenId(''); setMessage(''); }}
-          onSave={async (next, thenNext) => {
-            const ok = await save(open, next);
-            if (!ok) return;
-            if (thenNext) openNextTodo(open.id); else setOpenId('');
+          messageErr={messageErr}
+          onClose={() => { setOpenId(''); note(''); }}
+          onSave={(next, thenNext) => {
+            // 保存の応答を待たずに次へ進む（失敗したら一覧の上に知らせ、その行は元の表示に戻る）
+            const cur = open;
+            if (thenNext) openNextTodo(cur.id); else setOpenId('');
+            void save(cur, next);
           }}
           userName={name}
         />
@@ -337,20 +358,35 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
   );
 }
 
-function DetailPanel({ row, saving, message, onClose, onSave, userName }: {
+function DetailPanel({ row, saving, message, messageErr, onClose, onSave, userName }: {
   row: KeiriRow;
   saving: boolean;
   message: string;
+  messageErr: boolean;
   onClose: () => void;
-  onSave: (next: KeiriEdit, thenNext: boolean) => Promise<void>;
+  onSave: (next: KeiriEdit, thenNext: boolean) => void;
   userName: string;
 }) {
   const [draft, setDraft] = useState<KeiriEdit>(editOf(row));
   const needMemo = draft.keiriStatus === '差し戻し' && !draft.keiriMemo.trim();
-  const items: [string, string][] = [
-    ['希望コース', row.wish],
+  // フォームの内容（「項目名:値 ／ …」で届く）を項目ごとに分けて出す
+  const fromForm = noteItems(row.note);
+  const formItem = (label: string) => fromForm.find((i) => i.label === label)?.value ?? '';
+  const SHOWN_ABOVE = ['所属校舎', '申込講座', 'RED・ネクスタ所属', 'ご紹介友人名', 'お問い合わせ内容'];
+  const applied: [string, string][] = [
+    ['申込フォーム', row.courseName],
     ['種別', row.kind],
-    ['校舎', row.campus],
+    ['希望コース', row.wish],
+    ['申込講座', formItem('申込講座')],
+    ['所属校舎', formItem('所属校舎')],
+    ['RED・ネクスタ所属', formItem('RED・ネクスタ所属')],
+    ['兄弟', row.siblingNames.join('、')],
+    ['ご紹介友人名', row.referrer || formItem('ご紹介友人名')],
+    ...fromForm.filter((i) => !SHOWN_ABOVE.includes(i.label)).map((i): [string, string] => [i.label, i.value]),
+    ['お問い合わせ内容', formItem('お問い合わせ内容')],
+  ];
+  const person: [string, string][] = [
+    ['校舎（台帳）', [row.campus, row.no ? `#${row.no}` : ''].filter(Boolean).join(' ')],
     ['学校名', row.school],
     ['ふりがな', row.kana],
     ['保護者名', [row.guardianName, row.guardianKana && `（${row.guardianKana}）`].filter(Boolean).join('')],
@@ -358,9 +394,6 @@ function DetailPanel({ row, saving, message, onClose, onSave, userName }: {
     ['メールアドレス', row.email],
     ['郵便番号', row.postal],
     ['住所', row.address],
-    ['ご紹介友人名', row.referrer],
-    ['兄弟', row.sibling ? '同じ電話番号の別の生徒が台帳にいます' : ''],
-    ['お問い合わせ内容', row.note],
     ['経路', row.route],
   ];
   return (
@@ -373,7 +406,7 @@ function DetailPanel({ row, saving, message, onClose, onSave, userName }: {
         <button type="button" className="ib-ghost" onClick={onClose}>閉じる</button>
       </header>
       <div className="kr-panel-body">
-        {message && <p className="ib-note" role="status">{message}</p>}
+        {message && <p className={`ib-note ${messageErr ? 'ib-note-err' : ''}`} role={messageErr ? 'alert' : 'status'}>{message}</p>}
         <section className="kr-box">
           <div className="kr-label" id="kr-status-label">経理状況</div>
           <div className="kr-seg" role="radiogroup" aria-labelledby="kr-status-label">
@@ -406,16 +439,23 @@ function DetailPanel({ row, saving, message, onClose, onSave, userName }: {
         </section>
         <section>
           <h3>申込の内容（表示のみ）</h3>
+          <dl className="kr-dl">
+            {applied.filter(([, v]) => v).map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
+          </dl>
+        </section>
+        <section>
+          <h3>生徒・保護者（表示のみ）</h3>
           {!row.found && <p className="ib-note ib-note-err">台帳の行が見つかりません（削除された可能性があります）。</p>}
           <dl className="kr-dl">
-            {items.filter(([, v]) => v).map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
+            {person.filter(([, v]) => v).map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
           </dl>
         </section>
         <div className="kr-actions">
-          <button type="button" className="ib-ghost" onClick={onClose} disabled={saving}>やめる</button>
+          {saving && <span className="kr-sub kr-saving" role="status">保存中…</span>}
+          <button type="button" className="ib-ghost" onClick={onClose}>やめる</button>
           <button type="button" className="ib-ghost" disabled={saving || needMemo} onClick={() => void onSave({ ...draft, payMethod: draft.payMethod || '通常' }, false)}>保存</button>
           <button type="button" className="ib-primary" disabled={saving || needMemo} onClick={() => void onSave({ ...draft, payMethod: draft.payMethod || '通常' }, true)}>
-            {saving ? '保存中…' : '保存して次の未請求へ'}
+保存して次の未請求へ
           </button>
         </div>
         {needMemo && <p className="kr-hint">差し戻しにするときは、経理メモを書いてください。</p>}

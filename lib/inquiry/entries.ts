@@ -271,11 +271,12 @@ export type KeiriRow = InquiryEntry & {
   phone: string;
   email: string;
   referrer: string;
-  sibling: boolean;      // 同じ電話番号で別の氏名の行が台帳にある
+  sibling: boolean;      // 同じ電話番号で別の生徒の行が台帳にある（同じ生徒の重複した行は数えない）
+  siblingNames: string[]; // その別の生徒（「氏名（学年・校舎）」の形）
 };
 
 export function levelOf(grade: string): SchoolLevel {
-  const g = (grade || '').replace(/[\s　]/g, '');
+  const g = (grade || '').replace(/[\s　]/g, '').replace(/^新/, '');
   if (g.startsWith('小')) return 'elementary';
   if (g.startsWith('中')) return 'junior';
   return 'other';
@@ -288,23 +289,142 @@ export function splitGuardian(v: string): { name: string; kana: string } {
 }
 
 const digitsOf = (s: string) => (s || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, '');
-const nameKey = (s: string) => (s || '').replace(/[\s　]/g, '');
+
+// 氏名の異体字（髙橋／高橋、山﨑／山崎 など）。同じ生徒が別の字で2行あるのを「兄弟」と数えないためにそろえる
+const KANJI_VARIANTS: Record<string, string> = {
+  髙: '高', 﨑: '崎', 嵜: '崎', 濵: '浜', 濱: '浜', 邊: '辺', 邉: '辺', 齋: '斉', 齊: '斉', 斎: '斉',
+  德: '徳', 廣: '広', 澤: '沢', 嶋: '島', 嶌: '島', 國: '国', 櫻: '桜', 眞: '真', 惠: '恵', 榮: '栄',
+  冨: '富', 栁: '柳', 桒: '桑', 瀨: '瀬', '𠮷': '吉',
+};
+/** 氏名を比べるためのキー（空白を取り、全角半角・異体字・カタカナをそろえる）。 */
+export function nameKey(s: string): string {
+  return (s || '').normalize('NFKC').replace(/[\s　]/g, '')
+    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/[^\x00-\x7f]/gu, (c) => KANJI_VARIANTS[c] ?? c)
+    .toLowerCase();
+}
+
+/**
+ * 台帳の2行が同じ生徒か。氏名が同じ（空白・異体字の違いは無視）、ふりがなが同じ、
+ * または片方の氏名がもう片方のふりがなと同じ（ひらがなだけで登録された行）なら同じ生徒とみなす。
+ */
+export function samePerson(
+  a: Pick<InquiryRecord, 'studentName' | 'kana'>, b: Pick<InquiryRecord, 'studentName' | 'kana'>,
+): boolean {
+  const an = nameKey(a.studentName), bn = nameKey(b.studentName);
+  const ak = nameKey(a.kana), bk = nameKey(b.kana);
+  if (an && an === bn) return true;
+  if (ak && ak === bk) return true;
+  if ((an && an === bk) || (bn && bn === ak)) return true;
+  return false;
+}
+
+// ---- フォームの内容を項目に分ける ----------------------------------------------
+
+export type NoteItem = { label: string; value: string };
+
+// 項目名（CF7 のタグ名）→ 画面に出す見出し。上から順に見て、先に当たったものを使う。
+// 同意のチェックは出さない（label:''）。ここに無い項目名は、項目名のまま出す（内容を落とさない）。
+const NOTE_LABEL_RULES: { any: RegExp; label: string }[] = [
+  { any: /(privacy|tokusho|consent|acceptance|同意|個人情報|特定商取引)/, label: '' },
+  { any: /(nexta|ネクスタ|rednext|^(your)?red)/, label: 'RED・ネクスタ所属' },
+  { any: /(kyodai|kyoudai|brother|sister|sibling|兄弟|姉妹)/, label: '兄弟・姉妹' },
+  { any: /(friend|referr|shokai|紹介)/, label: 'ご紹介友人名' },
+  { any: /(chishokan|campus|kousha|kosha|校舎)/, label: '所属校舎' },
+  { any: /(honban.*date|受験日|日程)/, label: '受験日程' },
+  { any: /(option|course|kouza|コース|講座)/, label: '申込講座' },
+  { any: /(date|希望日|参加日)/, label: '希望日' },
+  { any: /(select|grade|gakunen|class|学年)/, label: '学年（フォームの選択）' },
+  { any: /(number|ninzu|人数)/, label: '参加人数' },
+  { any: /(child|お子様|お子さま)/, label: 'お子様名' },
+  { any: /(check)/, label: '申込内容' },
+  { any: /^相談事項$/, label: '相談事項' },
+  { any: /^(内容|message|yourmessage|お問い合わせ内容)$/, label: 'お問い合わせ内容' },
+];
+
+function noteLabelOf(rawKey: string): string | null {
+  const k = rawKey.toLowerCase().replace(/[\s　_\-]/g, '');
+  for (const r of NOTE_LABEL_RULES) if (r.any.test(k)) return r.label;
+  return null;
+}
+
+/**
+ * 申込の備考（「項目名:値 ／ 項目名:値 ／ 本文」の形。HP フォームの取り込みが作る）を、見出しと値に分ける。
+ *   your-chishokan:佐世保駅前校 ／ your-option-shogo:冬期講習会 ／ your-option-nexta:いいえ
+ *     → 所属校舎：佐世保駅前校 ／ 申込講座：冬期講習会 ／ RED・ネクスタ所属：いいえ
+ * 項目名の無い部分はお問い合わせ内容にまとめる。同じ見出しが複数あれば「、」でつなぐ。同意のチェックは出さない。
+ */
+export function noteItems(note: string): NoteItem[] {
+  const order: string[] = [];
+  const map = new Map<string, string[]>();
+  const push = (label: string, value: string) => {
+    const v = value.replace(/\s*／\s*$/, '').trim();
+    if (!v) return;
+    if (!map.has(label)) { map.set(label, []); order.push(label); }
+    const list = map.get(label)!;
+    if (!list.includes(v)) list.push(v);
+  };
+  for (const part of (note || '').split(' ／ ')) {
+    const p = part.trim();
+    if (!p) continue;
+    // 項目名は短い1語（空白や句読点を含まない）ときだけ項目名とみなす。「10時:30分に…」のような本文は分けない
+    const m = /^([A-Za-z0-9_\-]{2,40}|[^\s:：、。「」]{1,12})[:：](.*)$/s.exec(p);
+    if (!m) { push('お問い合わせ内容', p); continue; }
+    const label = noteLabelOf(m[1]);
+    if (label === '') continue;
+    push(label ?? m[1], m[2]);
+  }
+  return order.map((label) => ({ label, value: map.get(label)!.join(label === 'お問い合わせ内容' ? ' ／ ' : '、') }));
+}
+
+/** 備考から、ある見出しの値だけを取る（無ければ ''）。 */
+export function noteValue(note: string, label: string): string {
+  return noteItems(note).find((i) => i.label === label)?.value ?? '';
+}
+
+/** フォームで選んだ学年（「中学3年生」「新小6」など）を台帳の書き方（中３・新小６）にそろえる。学年でなければ ''。 */
+export function gradeFromForm(v: string): string {
+  const s = (v || '').normalize('NFKC').replace(/[\s　]/g, '');
+  const m = /^(新)?(小|中|高)(?:学|校)?([1-6])(?:年生?)?$/.exec(s);
+  if (!m) return '';
+  return `${m[1] ?? ''}${m[2]}${String.fromCharCode(m[3].charCodeAt(0) + 0xfee0)}`;
+}
+
+/** 一覧と CSV に出す「希望コース」。希望コースが空の申込（冬期講習など）は、フォームで選んだ申込講座を出す。 */
+export function courseOf(row: Pick<InquiryEntry, 'wish' | 'note'>): string {
+  return row.wish || noteValue(row.note, '申込講座');
+}
 
 /** 申込履歴（請求が出る種別だけ）に台帳の項目を付けて、新しい申込から順に返す。 */
 export function buildKeiriRows(records: InquiryRecord[], entries: InquiryEntry[]): KeiriRow[] {
   const byId = new Map(records.map((r) => [r.id, r]));
-  const byPhone = new Map<string, Set<string>>();
+  const byPhone = new Map<string, InquiryRecord[]>();
   for (const r of records) {
     const d = digitsOf(r.phone);
     if (d.length < 10 || !nameKey(r.studentName)) continue;
-    if (!byPhone.has(d)) byPhone.set(d, new Set());
-    byPhone.get(d)!.add(nameKey(r.studentName));
+    if (!byPhone.has(d)) byPhone.set(d, []);
+    byPhone.get(d)!.push(r);
   }
+  /** 同じ電話番号の、別の生徒（同じ生徒の重複した行は除く。同じ兄弟が2行あっても1人として出す）。 */
+  const siblingsOf = (r: InquiryRecord): string[] => {
+    const others: InquiryRecord[] = [];
+    for (const o of byPhone.get(digitsOf(r.phone)) ?? []) {
+      if (o.id === r.id || samePerson(o, r) || others.some((x) => samePerson(x, o))) continue;
+      others.push(o);
+    }
+    return others.map((o) => {
+      const sub = [o.grade, o.campus].filter(Boolean).join('・');
+      return sub ? `${o.studentName}（${sub}）` : o.studentName;
+    });
+  };
   const rows: KeiriRow[] = [];
   for (const e of entries) {
     if (!BILLABLE_KINDS.includes(e.kind)) continue;
     const r = byId.get(e.inquiryId);
     const g = splitGuardian(r?.guardianName ?? '');
+    // 台帳の学年が空のとき（フォームの項目名が学年として読めなかった申込）は、フォームで選んだ学年を出す
+    const grade = r?.grade || gradeFromForm(noteValue(e.note, '学年（フォームの選択）'));
+    const siblingNames = r ? siblingsOf(r) : [];
     rows.push({
       ...e,
       keiriStatus: (KEIRI_STATUSES as readonly string[]).includes(e.keiriStatus) ? e.keiriStatus : '未請求',
@@ -313,8 +433,8 @@ export function buildKeiriRows(records: InquiryRecord[], entries: InquiryEntry[]
       no: r?.no ?? 0,
       studentName: r?.studentName ?? '',
       kana: r?.kana ?? '',
-      grade: r?.grade ?? '',
-      level: levelOf(r?.grade ?? ''),
+      grade,
+      level: levelOf(grade),
       school: r?.school ?? '',
       guardianName: g.name,
       guardianKana: g.kana,
@@ -323,10 +443,36 @@ export function buildKeiriRows(records: InquiryRecord[], entries: InquiryEntry[]
       phone: r?.phone ?? '',
       email: r?.email ?? '',
       referrer: r?.referrer ?? '',
-      sibling: !!r && (byPhone.get(digitsOf(r.phone))?.size ?? 0) > 1,
+      sibling: siblingNames.length > 0,
+      siblingNames,
     });
   }
   return rows.sort((a, b) => (a.appliedAt < b.appliedAt ? 1 : a.appliedAt > b.appliedAt ? -1 : 0));
+}
+
+/**
+ * 保存の結果（申込履歴の1行）を、画面の行に重ねる。台帳の項目（氏名・連絡先）はそのまま残す。
+ * 保存の応答を速くするため、API は台帳を読み直さずに申込履歴の行だけを返す。
+ */
+export function mergeSavedEntry(row: KeiriRow, entry: InquiryEntry): KeiriRow {
+  return {
+    ...row,
+    keiriStatus: (KEIRI_STATUSES as readonly string[]).includes(entry.keiriStatus) ? entry.keiriStatus : '未請求',
+    keiriMemo: entry.keiriMemo,
+    payMethod: entry.payMethod,
+    paidDate: entry.paidDate,
+    growDate: entry.growDate,
+    growBy: entry.growBy,
+    updatedAt: entry.updatedAt,
+    updatedBy: entry.updatedBy,
+  };
+}
+
+/** 保存の応答を待たずに画面へ出す行（押してすぐ表示を変えるため）。grow入力日・入力者はサーバと同じ決まりで入れる。 */
+export function optimisticRow(row: KeiriRow, next: KeiriEdit, user: string, todayIso: string): KeiriRow {
+  const base: KeiriEdit = { keiriStatus: row.keiriStatus, keiriMemo: row.keiriMemo, payMethod: row.payMethod, paidDate: row.paidDate };
+  const { patch } = keiriPatch(base, next, user, todayIso);
+  return { ...row, ...patch } as KeiriRow;
 }
 
 // ---- 経理画面からの保存 -------------------------------------------------------
@@ -409,8 +555,10 @@ const CSV_COLS: { label: string; get: (r: KeiriRow) => string }[] = [
   { label: '電話番号', get: (r) => r.phone },
   { label: 'メールアドレス', get: (r) => r.email },
   { label: '申込フォーム', get: (r) => r.courseName },
-  { label: '希望コース', get: (r) => r.wish },
-  { label: 'ご紹介友人名', get: (r) => r.referrer },
+  { label: '希望コース', get: (r) => courseOf(r) },
+  { label: 'ご紹介友人名', get: (r) => r.referrer || noteValue(r.note, 'ご紹介友人名') },
+  { label: 'REDネクスタ', get: (r) => noteValue(r.note, 'RED・ネクスタ所属') },
+  { label: '兄弟', get: (r) => r.siblingNames.join('、') },
   { label: 'お問い合わせ内容', get: (r) => r.note },
   { label: '経理メモ', get: (r) => r.keiriMemo },
   { label: 'grow入力日', get: (r) => r.growDate },
