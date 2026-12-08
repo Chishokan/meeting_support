@@ -3875,6 +3875,9 @@ var YOKO_TEMPLATE_DOCS = {
 };
 
 // data：kind（有料講座／無料講座）・title（タブ名＝講座名）・markdown・campus・user
+// 2026-12-08 直し：最初に DocumentApp で開いたまま Docs API でタブを足すと、開き直しても新しいタブが見えず（getTab が null）、
+// 空のタブだけが残っていた。タブを足す前にいったん閉じ、見えるまで開き直す。同じ名前の空のタブがあればそこに書き、
+// 書けなかったときは足したタブを消す（空のタブが残ると、次から同じ名前で足せなくなるため）。
 function createYokoTab_(data) {
   var id = YOKO_TEMPLATE_DOCS[String(data.kind || '')];
   if (!id) return { ok: false, saved: 'yokoTab', reason: 'bad_kind' };
@@ -3886,30 +3889,65 @@ function createYokoTab_(data) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    var urlOf = function (tid) { return 'https://docs.google.com/document/d/' + id + '/edit?tab=' + tid; };
     var doc;
     try { doc = DocumentApp.openById(id); } catch (e) { return { ok: false, saved: 'yokoTab', reason: 'open_failed', detail: String(e).slice(0, 200) }; }
     var docName = doc.getName();
+    // 同じ名前のタブがあるか（Docs API は同じ名前のタブを足せない）
+    var same = yokoFindTabByTitle_(doc.getTabs(), title);
     var tabId = '';
-    try {
-      var res = Docs.Documents.batchUpdate({ requests: [{ addDocumentTab: { tabProperties: { title: title } } }] }, id);
-      tabId = res.replies[0].addDocumentTab.tabProperties.tabId;
-    } catch (e) {
-      return { ok: false, saved: 'yokoTab', reason: 'tab_failed', detail: String(e).slice(0, 200) };
+    var added = false;
+    if (same) {
+      var sameText = '';
+      try { sameText = same.asDocumentTab().getBody().getText(); } catch (e) {}
+      if (sameText.trim()) return { ok: false, saved: 'yokoTab', reason: 'duplicate_title', url: urlOf(same.getId()) };
+      tabId = same.getId(); // 前に失敗して残った空のタブ：そこに書く
+    }
+    doc.saveAndClose(); // 開いたまま Docs API で変えると、開き直しても古いまま見えるため閉じる
+    if (!tabId) {
+      try {
+        var res = Docs.Documents.batchUpdate({ requests: [{ addDocumentTab: { tabProperties: { title: title } } }] }, id);
+        tabId = res.replies[0].addDocumentTab.tabProperties.tabId;
+        added = true;
+      } catch (e) {
+        return { ok: false, saved: 'yokoTab', reason: 'tab_failed', detail: String(e).slice(0, 200) };
+      }
     }
     try {
-      doc = DocumentApp.openById(id); // 足したタブを読み直す
-      var body = doc.getTab(tabId).asDocumentTab().getBody();
+      var tab = null;
+      for (var i = 0; i < 4 && !tab; i++) {
+        if (i) Utilities.sleep(1500);
+        doc = DocumentApp.openById(id); // 足したタブを読み直す
+        tab = doc.getTab(tabId);
+        if (!tab) doc.saveAndClose();
+      }
+      if (!tab) throw new Error('足したタブ ' + tabId + ' を開けません');
+      var body = tab.asDocumentTab().getBody();
       aiAppendMarkdown_(body, md, []);
       // 新しいタブの最初の空段落を消す
       try { if (body.getNumChildren() > 1 && body.getChild(0).asText().getText() === '') body.removeChild(body.getChild(0)); } catch (e) {}
       doc.saveAndClose();
     } catch (e) {
-      return { ok: false, saved: 'yokoTab', reason: 'write_failed', detail: String(e).slice(0, 200), url: 'https://docs.google.com/document/d/' + id + '/edit?tab=' + tabId };
+      var removed = false;
+      if (added) {
+        try { Docs.Documents.batchUpdate({ requests: [{ deleteTab: { tabId: tabId } }] }, id); removed = true; } catch (e2) {}
+      }
+      return { ok: false, saved: 'yokoTab', reason: 'write_failed', detail: String(e).slice(0, 200), url: removed ? '' : urlOf(tabId) };
     }
-    return { ok: true, saved: 'yokoTab', tabId: tabId, docName: docName, url: 'https://docs.google.com/document/d/' + id + '/edit?tab=' + tabId };
+    return { ok: true, saved: 'yokoTab', tabId: tabId, docName: docName, url: urlOf(tabId) };
   } finally {
     lock.releaseLock();
   }
+}
+
+// タブ（子のタブも）から、名前が title のものを探す。
+function yokoFindTabByTitle_(tabs, title) {
+  for (var i = 0; i < tabs.length; i++) {
+    if (tabs[i].getTitle() === title) return tabs[i];
+    var hit = yokoFindTabByTitle_(tabs[i].getChildTabs(), title);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 function aiAppendMarkdown_(body, md, images) {
