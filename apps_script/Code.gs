@@ -2045,6 +2045,12 @@ function saveInquiryEntry_(data) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    // 経理画面の保存（patch）は速い道で書く。使えないとき（null）と失敗したときは、下の今までの道で書く
+    if (data.patch) {
+      var fast = null;
+      try { fast = patchInquiryEntryFast_(data, id); } catch (errFast) { fast = null; }
+      if (fast) return fast;
+    }
     var sh = inquiryEntrySheet_();
     var col = dbColMap_(sh);
     var width = Math.max(sh.getLastColumn(), INQUIRY_ENTRY_HEADERS.length);
@@ -2106,6 +2112,59 @@ function saveInquiryEntry_(data) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// 経理画面の保存（data.patch あり）の速い道（2026-12-09。保存の待ち時間を縮めるため）。
+// 返す内容と書く内容は saveInquiryEntry_ の更新と同じ。シートへの問い合わせだけを減らしている：
+//   ・見出しの点検と列の追加（inquiryEntrySheet_）をしない  ・見出しと全行を1回で読む
+// 「申込履歴」タブが無い・空・見出しがそろっていないときは null を返す（呼び出し側が今までの道で処理する）。
+// ロックは呼び出し側（saveInquiryEntry_）が取っている。
+function patchInquiryEntryFast_(data, id) {
+  var dbId = INQUIRY_DB_ID || SPREADSHEET_ID;
+  var ss = dbId ? SpreadsheetApp.openById(dbId) : SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(INQUIRY_ENTRY_SHEET);
+  if (!sh) return null;
+  var values = sh.getDataRange().getValues();
+  if (values.length < 2) return null;
+  var width = values[0].length;
+  var col = {};
+  for (var c = 0; c < width; c++) {
+    var hd = String(values[0][c] == null ? '' : values[0][c]).trim();
+    if (hd && col[hd] === undefined) col[hd] = c;
+  }
+  for (var x = 0; x < INQUIRY_ENTRY_HEADERS.length; x++) {
+    if (col[INQUIRY_ENTRY_HEADERS[x]] === undefined) return null;
+  }
+  var row = -1;
+  var cur = null;
+  for (var i = 1; i < values.length; i++) {
+    if (entryCellStr_(values[i][col['ID']]) !== id) continue;
+    row = i + 1;
+    cur = entryRowToObj_(values[i], col);
+    break;
+  }
+  if (row === -1 || cur['削除'] === '1') return { ok: false, reason: 'not_found' };
+  var ent = data.entry || {};
+  var patch = data.patch && typeof data.patch === 'object' ? data.patch : {};
+  var expect = data.expect || {};
+  var keys = entryPatchKeys_(patch);
+  var conflicts = [];
+  for (var k = 0; k < keys.length; k++) {
+    var h = keys[k];
+    if (expect[h] === undefined) continue;
+    var now = entryCellStr_(cur[h]);
+    if (now !== entryCellStr_(expect[h]) && now !== entryCellStr_(patch[h])) conflicts.push(h);
+  }
+  delete cur['削除'];
+  if (conflicts.length) return { ok: false, reason: 'conflict', conflicts: conflicts, item: cur };
+  if (!keys.length) return { ok: true, item: cur };
+  for (var m = 0; m < keys.length; m++) cur[keys[m]] = patch[keys[m]] == null ? '' : String(patch[keys[m]]);
+  cur['更新日時'] = nowJp_();
+  cur['更新者'] = String(ent['更新者'] || '');
+  cur['削除'] = '';
+  sh.getRange(row, 1, 1, width).setNumberFormat('@').setValues([entryObjToRow_(cur, col, width)]);
+  delete cur['削除'];
+  return { ok: true, item: cur };
 }
 
 // 申込をまとめて足す（経理画面の「過去の申込を取り込む」）。既にある申込（同じ ID・同じ entryKey_）は足さない。
