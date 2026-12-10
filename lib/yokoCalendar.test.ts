@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import {
   addDays,
   addMonths,
-  agendaWeeks,
   dayLabel,
   deptsOf,
   eventsOn,
@@ -19,6 +18,7 @@ import {
   scheduleSpans,
   timeOn,
   weekStartOf,
+  yokoKindOf,
   type CalCardInput,
 } from './yokoCalendar.ts';
 
@@ -130,20 +130,15 @@ test('monthRange：今月から、いちばん遅い講座の月まで（上限�
   assert.deepEqual(monthRange(cards, '2026-12-02'), { first: '2026-12', last: '2026-12' });
   const long = [card({ items: [{ name: 'x', when: '', startYmd: null, fees: [], spans: [{ start: '2027-09-01', end: '2027-09-01' }] }] })];
   assert.deepEqual(monthRange(long, '2026-12-02'), { first: '2026-12', last: '2027-05' }); // 6か月まで
+  // スケジュール表の予定の月も入る（前は6か月前まで）
+  assert.deepEqual(monthRange(cards, '2026-12-02', ['2026-09-06', '2027-03-20']), { first: '2026-09', last: '2027-03' });
+  assert.deepEqual(monthRange(cards, '2026-12-02', ['2025-01-01']), { first: '2026-06', last: '2026-12' });
 });
 
-test('agendaWeeks：今日から先の回を週ごとに。続いた日は1行、部門と言葉で絞れる', () => {
-  const weeks = agendaWeeks(cards, '2026-12-02');
-  assert.deepEqual(weeks.map((w) => [w.label, w.range]), [['今週', '11/30〜12/6'], ['来週', '12/7〜12/13'], ['3週間後', '12/21〜12/27']]);
-  assert.deepEqual(weeks[0].rows.map((r) => [r.item.name, r.date, r.ongoing, r.time]), [
-    ['内訳なし', '12/1〜12/3', true, ''], // 今日より前から続いている回は今日の行に
-    ['STEP03', '12/5（土）', false, '18:00〜20:00'],
-  ]);
-  assert.deepEqual(weeks[2].rows.map((r) => [r.item.name, r.date]), [['ファイナル', '12/26〜12/29'], ['冬期講習', '12/26〜12/29']]);
-  assert.deepEqual(agendaWeeks(cards, '2026-12-02', { dept: '県中対策' }).flatMap((w) => w.rows.map((r) => r.item.name)), ['ファイナル']);
-  assert.deepEqual(agendaWeeks(cards, '2026-12-02', { dept: 'その他' }).flatMap((w) => w.rows.map((r) => r.item.name)), ['内訳なし']);
-  assert.deepEqual(agendaWeeks(cards, '2026-12-02', { q: '冬期' }).flatMap((w) => w.rows.map((r) => r.item.name)), ['冬期講習']);
-  assert.deepEqual(agendaWeeks(cards, '2027-01-01'), []); // 先の予定が無ければ空
+test('yokoKindOf：模試・テストの講座と、それ以外（講習）', () => {
+  assert.equal(yokoKindOf('小5実力判定テスト'), '模試・テスト');
+  assert.equal(yokoKindOf('中3 長崎県一斉模試'), '模試・テスト');
+  assert.equal(yokoKindOf('小6ファイナルステージ'), '講習');
 });
 
 test('deptsOf：部門の一覧（無い要項は「その他」）', () => {

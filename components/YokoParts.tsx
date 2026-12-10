@@ -1,20 +1,30 @@
 'use client';
 
-// ダッシュボードの要項（カレンダー・予定リスト）で共通に使う部品：部門の色、部門のラベル、講座の中身、受講料。
-// 計算は lib/yokoCalendar.ts、切り替えは components/YokoSchedule.tsx。
+// ダッシュボードのカレンダーで使う部品：部門の色、部門のラベル、講座の中身（受講料つき）、スケジュール表の予定の中身。
+// 計算は lib/yokoCalendar.ts・lib/scheduleSheet.ts、切り替えは components/ScheduleCalendar.tsx。
 
 import { useState, type CSSProperties } from 'react';
 import YokoCard, { type YokoCardData, type YokoItemView } from '@/components/YokoCard';
+import type { SheetEvent } from '@/lib/scheduleSheet';
 
 type DeptColor = { fg: string; bg: string; dot: string };
 
 // 部門の色。文字色は背景に対して 4.5:1 以上。明るさも変えて、色だけに頼らない（ラベルに部門名も出す）。
+// 要項の「部門：」（中等部・県中対策・北中コース・小等部）と、月間スケジュール一覧の部門（中等部・県中・高等部・RED・個別・学校暦・共通・広報・開発…）の両方。
 const DEPT_COLORS: Record<string, DeptColor> = {
   中等部: { fg: '#1f4e78', bg: '#e4edf6', dot: '#1f4e78' },
   県中対策: { fg: '#0b6b5f', bg: '#dcf1ec', dot: '#14937f' },
+  県中: { fg: '#0b6b5f', bg: '#dcf1ec', dot: '#14937f' },
   北中コース: { fg: '#6b3fc4', bg: '#eee8fb', dot: '#8b5cf6' },
   小等部: { fg: '#a14a0c', bg: '#fcebdd', dot: '#ea7a24' },
   高等部: { fg: '#9d174d', bg: '#fce7f3', dot: '#db2777' },
+  RED: { fg: '#b42318', bg: '#fde7e3', dot: '#e5484d' },
+  個別: { fg: '#0e6377', bg: '#dcf2f7', dot: '#1597b4' },
+  '学校暦・共通': { fg: '#475569', bg: '#eceff3', dot: '#64748b' },
+  人事: { fg: '#166534', bg: '#e1f3e6', dot: '#22a052' },
+  行事: { fg: '#854d0e', bg: '#fbf0d5', dot: '#d4a017' },
+  広報: { fg: '#7a3d00', bg: '#fbe9d7', dot: '#c2671a' },
+  開発: { fg: '#3730a3', bg: '#e8e8fb', dot: '#5b5bd6' },
 };
 const OTHER: DeptColor = { fg: '#4b5563', bg: '#eef0f3', dot: '#8a94a0' };
 
@@ -99,6 +109,28 @@ export function EventDetail({ card, item, time }: { card: YokoCardData; item: Yo
         {open ? '要項の講座一覧を閉じる' : '要項の講座一覧を見る'}
       </button>
       {open && <YokoCard card={card} />}
+    </div>
+  );
+}
+
+/** スケジュール表（月間スケジュール一覧）の予定の中身（カレンダーで日付を押したとき）。 */
+export function SheetEventDetail({ ev }: { ev: SheetEvent }) {
+  return (
+    <div className="yc-detail">
+      <div className="yc-detail-head">
+        <DeptChip dept={ev.dept} />
+        <span className="yc-detail-card">
+          {ev.mark} {ev.kind}
+        </span>
+        {ev.status === '要確認' && <span className="yc-unsure">要確認</span>}
+      </div>
+      <b className="yc-detail-name">{ev.name}</b>
+      <dl className="yc-dl">
+        <dt>時間</dt>
+        <dd>{ev.time || '—'}</dd>
+        <dt>出典</dt>
+        <dd>スケジュール表（{ev.source}）</dd>
+      </dl>
     </div>
   );
 }
