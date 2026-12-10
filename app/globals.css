@@ -1170,18 +1170,25 @@ a.ai-source:hover { background: #e2ecf6; }
   border-top: 1px dashed var(--line); padding-top: 7px;
 }
 
-/* ダッシュボードの要項（components/YokoSchedule.tsx・YokoMonth.tsx・YokoAgenda.tsx・YokoParts.tsx）。
-   ［カレンダー］［予定リスト］の切り替え、月のカレンダー（マスに時間と講座名、日付を押すと右に中身）、予定リスト。
+/* ダッシュボードのカレンダー（components/ScheduleCalendar.tsx・YokoMonth.tsx・YokoParts.tsx）。
+   ［部門］［内容］のボタン（いくつでも選んで重ねる）、月のカレンダー（マスに時間と名前、日付を押すと右に中身）。
    部門の色は YokoParts.tsx の DEPT_COLORS から CSS 変数（--fg 文字・--bg 背景・--dot 点）で渡す。 */
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.ys { display: flex; flex-direction: column; gap: 12px; }
-.ys-switch { display: inline-flex; align-self: flex-start; border: 1px solid #cdd8e3; border-radius: 999px; padding: 3px; background: #f7f9fb; }
-.ys-switch button {
-  font: inherit; font-size: 12.5px; font-weight: 700; color: #4b5563; background: none; border: 0; border-radius: 999px;
-  padding: 6px 16px; cursor: pointer; min-height: 32px;
+.sc { display: flex; flex-direction: column; gap: 12px; }
+.sc-filters { display: flex; flex-direction: column; gap: 6px; }
+.sc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sc-label { font-size: 12px; font-weight: 700; color: #5b6673; min-width: 2.5em; }
+.sc-chip {
+  display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12.5px; font-weight: 700;
+  min-height: 32px; padding: 3px 12px; border: 1px solid #cdd8e3; border-radius: 999px; background: #fff; cursor: pointer;
 }
-.ys-switch button[aria-selected="true"] { color: #fff; background: var(--navy); }
-
+.sc-chip i { width: 8px; height: 8px; border-radius: 50%; }
+.sc-kind { color: #4b5563; }
+.sc-kind[aria-pressed="true"] { color: #fff; background: #4b5563; border-color: #4b5563; }
+.sc-quick { display: inline-flex; gap: 4px; margin-left: 4px; }
+.sc-quick button {
+  font: inherit; font-size: 11.5px; color: var(--navy); background: none; border: 0; padding: 4px 6px; cursor: pointer; text-decoration: underline;
+}
+.sc-note { margin: 0; font-size: 11.5px; color: #5b6673; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .yc-chip {
   display: inline-block; font-size: 11px; font-weight: 700; color: var(--fg); background: var(--bg);
   border-radius: 999px; padding: 2px 8px; white-space: nowrap; align-self: start;
@@ -1231,6 +1238,8 @@ a.ai-source:hover { background: #e2ecf6; }
   color: var(--fg); background: var(--bg); border-radius: 4px; padding: 2px 5px;
 }
 .yc-cell.past .yc-ev { color: #5b6673; background: #f1f3f5; }
+.yc-ev.unsure { outline: 1px dashed var(--fg); outline-offset: -1px; }   /* スケジュール表の〔要確認〕 */
+.yc-unsure { font-size: 10.5px; font-weight: 700; color: #8a4b00; background: #fff1d6; border-radius: 4px; padding: 1px 6px; }
 .yc-ev-time { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yc-ev-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yc-more { font-size: 11px; font-weight: 700; color: var(--navy); padding-left: 2px; }
@@ -1256,43 +1265,11 @@ a.ai-source:hover { background: #e2ecf6; }
 .yc-link { align-self: flex-start; font: inherit; font-size: 12px; color: var(--navy); background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; }
 .yc-detail .yq-card { margin-top: 4px; border: 1px solid var(--line); }
 
-/* 予定リスト */
-.ya { display: flex; flex-direction: column; gap: 12px; }
-.ya-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.ya-search {
-  display: flex; align-items: center; gap: 8px; flex: 1 1 260px; max-width: 380px; min-height: 40px;
-  border: 1px solid #cdd8e3; border-radius: 8px; padding: 0 10px; color: #5b6673; background: #fff;
-}
-.ya-search input { flex: 1; min-width: 0; border: 0; outline: none; font: inherit; font-size: 13.5px; background: transparent; }
-.ya-search:focus-within { border-color: var(--navy); }
-.ya-filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.ya-filters button {
-  font: inherit; font-size: 12.5px; font-weight: 700; min-height: 34px; padding: 4px 14px; cursor: pointer;
-  border: 1px solid #cdd8e3; border-radius: 999px; background: #fff;
-}
-.ya-count { margin-left: auto; font-size: 12px; color: #5b6673; }
-.ya-empty { margin: 0; padding: 10px 2px; font-size: 13px; color: #5b6673; }
-.ya-week { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.ya-week-head { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; background: #f7f9fb; border-bottom: 1px solid var(--line); }
-.ya-week-head b { font-size: 13.5px; color: var(--navy); }
-.ya-week-head span { font-size: 12px; color: #5b6673; }
-.ya-row {
-  display: grid; grid-template-columns: 136px 96px minmax(0, 1fr) minmax(220px, 300px); gap: 12px; align-items: start;
-  padding: 10px 12px; border-bottom: 1px solid #eef0f3;
-}
-.ya-row:last-child { border-bottom: 0; }
-.ya-row:hover { background: #f7fafd; }
-.ya-date { display: flex; flex-direction: column; gap: 2px; }
-.ya-date b { font-size: 13.5px; font-variant-numeric: tabular-nums; }
-.ya-time { font-size: 12px; color: #2a2f36; font-variant-numeric: tabular-nums; }
-.ya-now { align-self: flex-start; font-size: 10.5px; font-weight: 700; color: #1f5f3f; background: #dff3e7; border-radius: 4px; padding: 1px 6px; }
-.ya-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ya-name b { font-size: 14px; line-height: 1.45; }
-.ya-name span { font-size: 11.5px; color: #5b6673; }
-.ya-fees { font-size: 13px; }
-
-/* スマホ：カレンダーはマスに講座の数を点で出し、中身はカレンダーの下に。予定リストは1件を縦に積む。 */
+/* スマホ：カレンダーはマスに予定の数を点で出し、中身はカレンダーの下に。 */
 @media (max-width: 640px) {
+  /* 部門・内容のボタンは横に流して（1段のまま横にスクロール）、カレンダーまでを短くする */
+  .sc-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .sc-chip, .sc-quick, .sc-label { flex: none; }
   .yc-legend { margin-left: 0; width: 100%; }
   .yc-head span { padding: 4px 0; text-align: center; font-size: 11px; }
   .yc-cell { min-height: 54px; padding: 4px 2px; align-items: center; }
@@ -1303,11 +1280,6 @@ a.ai-source:hover { background: #e2ecf6; }
   .yc-dots i { width: 6px; height: 6px; border-radius: 50%; }
   .yc-dots b { font-size: 9.5px; color: #5b6673; }
   .yc-panel { max-width: none; flex-basis: 100%; }
-  .ya-count { margin-left: 0; }
-  .ya-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
-  .ya-date { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-  .ya-name, .ya-fees { grid-column: 1 / -1; }
-  .ya-fees { border-top: 1px solid #eef0f3; padding-top: 6px; }
 }
 
 .iqa-err code {
