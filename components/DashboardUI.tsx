@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { STAFF } from '@/lib/core/staff';
 import type { YokoCardData } from '@/components/YokoCard';
-import YokoSchedule from '@/components/YokoSchedule';
+import ScheduleCalendar from '@/components/ScheduleCalendar';
 import MinutesDetail from '@/components/MinutesDetail';
 import {
   draftForNext,
@@ -461,20 +461,19 @@ export default function DashboardUI({
   // 実施中・開始間近の要項。保護者対応でその場で見るものなので、全部門に同じものを出す。
   // 智翔館AI への案内は、使える人（太田先生・瀬戸山先生・管理部門）にだけ出す
   const aiOk = canUseChishokanAi({ name, campus });
+  // カレンダー：要項の講座（料金つき）と、月間スケジュール一覧の予定（部門・内容を選んで重ねる）。components/ScheduleCalendar.tsx
   const yokoPanel = (
     <div className="dash-panel full">
       <h2>
-        実施期間中の要項
+        カレンダー（要項・スケジュール）
         {aiOk && <Link href="/ai" className="panel-more">智翔館AIで聞く</Link>}
       </h2>
-      {yoko.length === 0 ? (
+      {loading && yoko.length === 0 ? (
         <p className="dash-empty">
-          {loading ? <SkLines lines={2} /> : '実施中・開始間近の要項はありません。'}
-          {!loading && aiOk && <> 要項についての質問は<Link href="/ai">智翔館AI</Link>でできます。</>}
+          <SkLines lines={2} />
         </p>
       ) : (
-        // ［カレンダー］［予定リスト］を切り替えて見る。components/YokoSchedule.tsx
-        <YokoSchedule cards={yoko} />
+        <ScheduleCalendar cards={yoko} />
       )}
     </div>
   );
@@ -531,7 +530,7 @@ export default function DashboardUI({
           <h1>ダッシュボード</h1>
           <p>
             {campus}／{name} さん、おつかれさまです。
-            これからの部門会議の議題（事前共有）・直近の議事録・実施期間中の要項をまとめます。
+            これからの部門会議の議題（事前共有）・直近の議事録・要項とスケジュールのカレンダーをまとめます。
           </p>
         </div>
 

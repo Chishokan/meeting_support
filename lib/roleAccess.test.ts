@@ -16,6 +16,7 @@ const STAFF_ONLY = [
   '/manual/meeting-dx-manual-v0.18.0.pdf',
   '/inquiry', '/inquiry-qa', '/yoko-qa', // 古い URL（ほかのアプリへ送るだけ）
   '/api/news', '/api/news/videos', // 総合メニューの「新着のお知らせ」は社員だけ
+  '/api/schedule', // ダッシュボードのカレンダーの、月間スケジュール一覧の予定は社員だけ
 ];
 
 test('社員と従来のログイン（ロール無し）は、どの画面・API も通す', () => {
