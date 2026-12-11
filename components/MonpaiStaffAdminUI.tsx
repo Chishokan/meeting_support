@@ -5,7 +5,7 @@
 // 編集できるのは学校マスタと同じ部門だけ。
 
 import { useEffect, useMemo, useState } from 'react';
-import { groupStaff, type MonpaiStaff } from '@/lib/monpai/model';
+import { SUKIMA_AFFILIATION, groupStaff, type MonpaiStaff } from '@/lib/monpai/model';
 import { fetchStaff, reasonText, staffApi } from '@/lib/monpai/client';
 
 type Row = { affiliation: string; name: string; order: string; note: string };
@@ -52,6 +52,7 @@ export default function MonpaiStaffAdminUI({ canEdit }: { canEdit: boolean }) {
       <div className="mp-note">
         大学生・アルバイトのスタッフは、下の URL から「所属」と「名前」を選んでログインします。
         見られるのは<b>自分が担当の門配の報告と月間の計画だけ</b>で、会議DXなど他のアプリには入れません。
+        所属が「{SUKIMA_AFFILIATION}」の人はゲストで、<b>報告だけ</b>を使えます（月間の計画は見られません）。
         <br />スタッフ用 URL：<a href="/monpai-staff/login" target="_blank" rel="noopener noreferrer">{loginUrl}</a>
       </div>
       {!canEdit && <div className="mp-note">閲覧のみです。追加・変更は管理部門に依頼してください。</div>}

@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeMonth, type MonpaiRecord, type MonthSetting, type School } from './model.ts';
+import { guestMonths, isGuestAffiliation, summarizeMonth, SUKIMA_AFFILIATION, type MonpaiRecord, type MonthSetting, type School } from './model.ts';
 
 const SCHOOLS: School[] = [
   { district: '大野', name: '大野中', kind: '中', students: 300, order: 1, note: '' },
@@ -75,4 +75,18 @@ test('summarizeMonth: 担当は1人ずつ数え、姓だけと姓名を同じ人
     { name: '松田', visits: 1, done: 30, canceled: 1, unreported: 0 },
     { name: '中山', visits: 0, done: 0, canceled: 1, unreported: 1 },
   ]);
+});
+
+// ---- スキマバイト（ゲスト） ----------------------------------------------------
+
+test('所属がスキマバイトの人だけがゲスト（報告だけ）', () => {
+  assert.equal(SUKIMA_AFFILIATION, 'スキマバイト');
+  assert.equal(isGuestAffiliation('スキマバイト'), true);
+  assert.equal(isGuestAffiliation('長崎県立大学'), false);
+  assert.equal(isGuestAffiliation(''), false);
+});
+
+test('ゲストが読める月は先月〜来月（年をまたぐときも）', () => {
+  assert.deepEqual(guestMonths('2026-12-11'), ['2026-11', '2026-12', '2027-01']);
+  assert.deepEqual(guestMonths('2027-01-05'), ['2026-12', '2027-01', '2027-02']);
 });

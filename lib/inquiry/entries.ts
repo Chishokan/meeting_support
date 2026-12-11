@@ -212,6 +212,24 @@ export function parseNoteChunks(note: string, todayIso: string): NoteChunk[] {
 }
 
 /**
+ * 最終受付（問合せ管理の一覧の既定の並び）。問い合わせ日と、備考にある HP フォームの記録のうち新しい方。
+ *   同じ人がフォームを送り直すと、行は増えずに備考の先頭へ記録が足される（lib/inquiryIntake.ts の decideIntake）。
+ *   問い合わせ日は最初の日のままなので、問い合わせ日の順では再申込の人が下に埋もれる。最終受付の順ならいちばん上に来る。
+ * 返す値は「YYYY-MM-DD」か「YYYY-MM-DD HH:MM」（文字のまま比べて新しい順に並ぶ）。どちらも読めなければ ''。
+ * 電話・来校での再問い合わせは備考に日付の決まった形が無いので数えない。
+ */
+export function lastReceivedAt(r: Pick<InquiryRecord, 'date' | 'note'>, todayIso: string): string {
+  let best = /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : '';
+  for (const c of parseNoteChunks(r.note, todayIso)) if (c.appliedAt > best) best = c.appliedAt;
+  return best;
+}
+
+/** 再申込か（最終受付の日が問い合わせ日より後）。一覧の「再」の印に使う。 */
+export function isReapplied(r: Pick<InquiryRecord, 'date' | 'note'>, last: string): boolean {
+  return !!last && /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') && last.slice(0, 10) > r.date;
+}
+
+/**
  * 台帳の備考にある HP フォームの記録から、まだ申込履歴に無い申込を起こす。
  * since（YYYY-MM-DD）以降の申込だけを対象にする。経理状況は「未請求」で作る。
  */
