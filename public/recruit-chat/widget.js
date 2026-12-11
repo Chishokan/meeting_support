@@ -93,9 +93,9 @@
     ':host{all:initial}' +
     '*{box-sizing:border-box;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif;letter-spacing:0;line-height:1.6}' +
     '.launch{position:fixed;' + SIDE + ':16px;bottom:' + BOTTOM + 'px;z-index:2147483000;display:flex;align-items:center;gap:8px;' +
-    'padding:12px 18px 12px 14px;border:0;border-radius:999px;background:' + NAVY + ';color:#fff;font-size:15px;font-weight:700;' +
+    'padding:10px 16px 10px 12px;border:2px solid ' + YELLOW + ';border-radius:999px;background:' + NAVY + ';color:#fff;font-size:15px;font-weight:700;' +
     'box-shadow:0 6px 20px rgba(14,44,68,.35);cursor:pointer}' +
-    '.launch:hover{filter:brightness(1.12)}.launch:focus-visible{outline:3px solid ' + YELLOW + ';outline-offset:2px}' +
+    '.launch:hover{filter:brightness(1.12)}.launch:focus-visible{outline:3px solid ' + YELLOW + ';outline-offset:3px}' +
     '.launch .dot{width:8px;height:8px;border-radius:50%;background:' + YELLOW + ';margin-left:2px}' +
     '.launch svg{width:22px;height:22px;flex:none}' +
     '.panel{position:fixed;' + SIDE + ':16px;bottom:' + BOTTOM + 'px;z-index:2147483001;width:380px;max-width:calc(100vw - 32px);' +
