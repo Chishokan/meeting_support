@@ -27,6 +27,7 @@ import {
 } from '@/lib/inquiryRecords';
 import type { Alert, KpiLine } from '@/lib/inquiryAlerts';
 import { mergePreview } from '@/lib/inquiryMerge';
+import { isReapplied, lastReceivedAt } from '@/lib/inquiry/entries';
 
 type ListRes =
   | { ok: true; items: InquiryRecord[]; fetchedAt: string; backend: 'sheet' | 'local' }
@@ -71,7 +72,7 @@ type SortDir = 'asc' | 'desc';
 
 // 一覧の列。簡易表示（simple）はふだんの追客に要る列だけ、詳細表示は全列。
 // filter: 見出しの下の絞り込み行に何を出すか（select＝選択肢、text＝含む文字）。
-type ColKey = 'campus' | 'no' | 'dm' | 'date' | 'studentName' | 'phone' | 'grade' | 'school' | 'source' | 'term'
+type ColKey = 'campus' | 'no' | 'dm' | 'date' | 'received' | 'studentName' | 'phone' | 'grade' | 'school' | 'source' | 'term'
   | 'contacted' | 'trial' | 'meetingDate' | 'agreed' | 'closeDate' | 'result' | 'enrollDate' | 'note';
 // freeze：横にずらしても残す列（元のスプレッドシートの「固定」と同じく、生徒氏名までを左に固定する）
 type ColDef = { key: ColKey; label: string; simple: boolean; filter: 'none' | 'select' | 'text'; sortable: boolean; th?: string; freeze?: boolean };
@@ -80,6 +81,8 @@ const COLUMNS: ColDef[] = [
   { key: 'no', label: 'No.', simple: true, filter: 'none', sortable: true, freeze: true },
   { key: 'dm', label: 'DM', simple: true, filter: 'select', sortable: true, freeze: true },
   { key: 'date', label: '日付', simple: true, filter: 'none', sortable: true, freeze: true },
+  // 最終受付：問い合わせ日と HP フォームの再申込のうち新しい方（lib/inquiry/entries.ts の lastReceivedAt）。台帳には無い、計算した列
+  { key: 'received', label: '最終受付', simple: true, filter: 'none', sortable: true, freeze: true },
   { key: 'studentName', label: '生徒氏名', simple: true, filter: 'text', sortable: true, freeze: true },
   { key: 'phone', label: '電話番号', simple: true, filter: 'text', sortable: false },
   { key: 'grade', label: '学年', simple: true, filter: 'select', sortable: true },
@@ -102,9 +105,10 @@ const DENSE_KEY = 'ib_dense';
 const FONT_KEY = 'ib_font';
 const FILTERS_KEY = 'ib_filters';
 
-/** 並び替え用の値。空は null（昇順・降順どちらでも末尾に回す）。 */
-function sortValue(r: InquiryRecord, key: ColKey): string | number | null {
+/** 並び替え用の値。空は null（昇順・降順どちらでも末尾に回す）。recv は最終受付（一覧で1回だけ計算した値）。 */
+function sortValue(r: InquiryRecord, key: ColKey, recv: (r: InquiryRecord) => string): string | number | null {
   switch (key) {
+    case 'received': return recv(r) || null;
     case 'no': return r.no || null;
     case 'grade': { const g = normalizeGrade(r.grade); if (!g) return null; const i = (GRADES as readonly string[]).indexOf(g); return i === -1 ? 99 : i; }
     case 'studentName': return (r.kana || r.studentName) || null;
@@ -116,8 +120,8 @@ function sortValue(r: InquiryRecord, key: ColKey): string | number | null {
     default: { const v = r[key]; return v === '' || v == null ? null : (v as string); }
   }
 }
-function compareRows(a: InquiryRecord, b: InquiryRecord, key: ColKey, dir: SortDir): number {
-  const va = sortValue(a, key); const vb = sortValue(b, key);
+function compareRows(a: InquiryRecord, b: InquiryRecord, key: ColKey, dir: SortDir, recv: (r: InquiryRecord) => string): number {
+  const va = sortValue(a, key, recv); const vb = sortValue(b, key, recv);
   if (va == null && vb == null) return 0;
   if (va == null) return 1;
   if (vb == null) return -1;
@@ -133,7 +137,7 @@ function compareRows(a: InquiryRecord, b: InquiryRecord, key: ColKey, dir: SortD
 function matchesColFilters(r: InquiryRecord, f: ColFilters): boolean {
   for (const c of COLUMNS) {
     const want = f[c.key];
-    if (!want) continue;
+    if (!want || c.key === 'received') continue;
     const raw = c.key === 'grade' ? normalizeGrade(r.grade) : String(r[c.key] ?? '');
     if (c.filter === 'select') {
       if (want === EMPTY ? raw !== '' : raw !== want) return false;
@@ -187,8 +191,8 @@ export default function InquiryBoardUI({ name }: { name: string }) {
   // 今日の注意点のチップで絞り込んだ行（その注意に数えた行の ID）。校舎・表示区分より優先して出す
   const [alertSel, setAlertSel] = useState<{ label: string; ids: Set<string> } | null>(null);
   const [month, setMonth] = useState('');
-  // 既定の並びは「問い合わせ日が新しい順」。見出しを押して変えても、開き直すとこの並びに戻る
-  const [sortKey, setSortKey] = useState<ColKey>('date');
+  // 既定の並びは「最終受付が新しい順」（再申込の人も上に来る）。見出しを押して変えても、開き直すとこの並びに戻る
+  const [sortKey, setSortKey] = useState<ColKey>('received');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [colF, setColF] = useState<ColFilters>({});
   const [dense, setDense] = useState<'simple' | 'detail'>('simple');
@@ -213,6 +217,9 @@ export default function InquiryBoardUI({ name }: { name: string }) {
   itemsRef.current = items;
 
   const today = useMemo(() => todayIso(), []);
+  // 最終受付（備考の HP フォームの記録を読む）は台帳を読み込んだときに1回だけ計算し、並び替えと一覧の表示で使う
+  const receivedMap = useMemo(() => new Map(items.map((r) => [r.id, lastReceivedAt(r, today)])), [items, today]);
+  const recv = useCallback((r: InquiryRecord) => receivedMap.get(r.id) ?? lastReceivedAt(r, today), [receivedMap, today]);
 
   // 前回見ていた校舎を覚えておく（毎回タブを押し直さなくて済むように）
   useEffect(() => {
@@ -310,9 +317,9 @@ export default function InquiryBoardUI({ name }: { name: string }) {
       }
       return true;
     });
-    rows.sort((a, b) => compareRows(a, b, sortKey, sortDir));
+    rows.sort((a, b) => compareRows(a, b, sortKey, sortDir, recv));
     return rows;
-  }, [campusRows, alertSel, query, status, month, colF, sortKey, sortDir, today]);
+  }, [campusRows, alertSel, query, status, month, colF, sortKey, sortDir, today, recv]);
 
   // 見出しを押すと、その列で昇順 → 降順 → 昇順… と切り替わる（別の列を押すと昇順から）
   const toggleSort = useCallback((key: ColKey) => {
@@ -335,7 +342,7 @@ export default function InquiryBoardUI({ name }: { name: string }) {
     };
     const out: Partial<Record<ColKey, string[]>> = {};
     for (const c of COLUMNS) {
-      if (c.filter !== 'select') continue;
+      if (c.filter !== 'select' || c.key === 'received') continue;
       const set = new Set<string>(known[c.key] ?? []);
       for (const r of campusRows) { const v = c.key === 'grade' ? normalizeGrade(r.grade) : String(r[c.key] ?? ''); if (v) set.add(v); }
       out[c.key] = [...set];
@@ -707,6 +714,7 @@ export default function InquiryBoardUI({ name }: { name: string }) {
                 <BoardRow
                   key={r.id}
                   r={r}
+                  received={recv(r)}
                   show={show}
                   inline={inlineEdit}
                   today={today}
@@ -877,6 +885,7 @@ function AlertPanel({ campus, version, selected, onFilter }: { campus: string; v
 
 type RowProps = {
   r: InquiryRecord;
+  received: string; // 最終受付（YYYY-MM-DD か YYYY-MM-DD HH:MM。読めなければ ''）
   show: ColShow;
   inline: boolean;
   today: string;
@@ -885,12 +894,19 @@ type RowProps = {
   onSave: (next: InquiryRecord, base: InquiryRecord) => Promise<boolean>;
 };
 
-function BoardRow({ r, show, inline, today, current, onOpen, onSave }: RowProps) {
+function BoardRow({ r, received, show, inline, today, current, onOpen, onSave }: RowProps) {
   const [draft, setDraft] = useState<InquiryRecord>(r);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   // 保存に失敗したときに戻す先。保存の応答（衝突なら他の人が直した最新の行）で r が先に変わることがあるので、いまの r を見る
   const latest = useRef(r);
   latest.current = r;
+  // 最終受付のセル。問い合わせ日より後に HP フォームから再申込があった人には「再」を付ける
+  const reapplied = isReapplied(r, received);
+  const receivedCell = (
+    <td data-label="最終受付" className={`ib-date ${frz('received')}`} title={reapplied ? `再申込 ${received}` : undefined}>
+      {shortDate(received.slice(0, 10))}{reapplied && <span className="ib-re">再</span>}
+    </td>
+  );
 
   // サーバの値が変わったら（自分の保存・更新ボタン）下書きを揃える
   useEffect(() => { setDraft(r); }, [r]);
@@ -953,6 +969,7 @@ function BoardRow({ r, show, inline, today, current, onOpen, onSave }: RowProps)
           {r.grade && <span>{r.grade}</span>}
           {r.school && <span>{r.school}</span>}
           {age && <span className={overdue ? 'ib-over' : untouched ? 'ib-untouched' : ''}>{age}</span>}
+          {reapplied && <span className="ib-re-tag">再申込 {shortDate(received.slice(0, 10))}</span>}
           {r.contacted && <span>連絡：{r.contacted}</span>}
         </div>
         {r.phone && (
@@ -970,6 +987,7 @@ function BoardRow({ r, show, inline, today, current, onOpen, onSave }: RowProps)
         {show.no && <td data-label="No." className={`ib-no ${frz('no')}`}>{r.no || '—'}</td>}
         {show.dm && <td data-label="DM" className={`ib-c ${frz('dm')}`}>{dm}</td>}
         {show.date && <td data-label="日付" className={`ib-date ${frz('date')}`}>{shortDate(r.date)}</td>}
+        {show.received && receivedCell}
         {show.studentName && (
           <td data-label="生徒氏名" className={`ib-name ${frz('studentName')}`}>
             <b>{r.studentName || (r.guardianName ? `（保護者）${r.guardianName}` : '（未記入）')}</b>
@@ -1020,6 +1038,7 @@ function BoardRow({ r, show, inline, today, current, onOpen, onSave }: RowProps)
       {show.no && <td data-label="No." className={`ib-no ${frz('no')}`}>{r.no || '—'}</td>}
       {show.dm && <td data-label="DM" className={`ib-c ${frz('dm')}`}>{dm}</td>}
       {show.date && <td data-label="日付" className={`ib-date ${frz('date')}`}>{date('date', '日付')}</td>}
+      {show.received && receivedCell}
       {show.studentName && (
         <td data-label="生徒氏名" className={`ib-name ${frz('studentName')}`}>
           <InlineText label="生徒氏名" value={draft.studentName} onCommit={(v) => commit({ studentName: v })} />
