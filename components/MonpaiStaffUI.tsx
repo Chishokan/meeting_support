@@ -3,6 +3,7 @@
 // 門配スタッフ（大学生・アルバイト）専用の画面（/monpai-staff）。スマホで使う想定。
 //   報告      … 自分が担当の門配のうち、日付が来たものに配った部数・様子を入れる
 //   月間の計画 … 自分が担当の門配を月ごとに一覧で見る（見るだけ。計画の変更は社員が行う）
+// スキマバイト（ゲスト）は「報告」だけ。月間の計画のタブは出さない（API も先月〜来月しか返さない）。
 // 他のアプリ（会議DXなど）へのリンクは置かない。読み書きは /api/monpai-staff だけ。
 
 import { SkList, SkTable } from '@/components/Skeleton';
@@ -29,8 +30,9 @@ function partner(r: MonpaiRecord, me: string): string {
 
 type Tab = 'report' | 'plan';
 
-export default function MonpaiStaffUI({ name, affiliation }: { name: string; affiliation: string }) {
-  const [tab, setTab] = useState<Tab>('report');
+export default function MonpaiStaffUI({ name, affiliation, guest = false }: { name: string; affiliation: string; guest?: boolean }) {
+  const [tabState, setTab] = useState<Tab>('report');
+  const tab: Tab = guest ? 'report' : tabState;
 
   async function logout() {
     await fetch('/api/monpai-staff/logout', { method: 'POST' });
@@ -42,18 +44,20 @@ export default function MonpaiStaffUI({ name, affiliation }: { name: string; aff
       <header className="board-head">
         <div className="board-brand">
           <span className="board-title">門配報告</span>
-          <nav className="app-nav">
-            <button className={`app-nav-item ${tab === 'report' ? 'active' : ''}`} onClick={() => setTab('report')}>報告</button>
-            <button className={`app-nav-item ${tab === 'plan' ? 'active' : ''}`} onClick={() => setTab('plan')}>月間の計画</button>
-          </nav>
+          {!guest && (
+            <nav className="app-nav">
+              <button className={`app-nav-item ${tab === 'report' ? 'active' : ''}`} onClick={() => setTab('report')}>報告</button>
+              <button className={`app-nav-item ${tab === 'plan' ? 'active' : ''}`} onClick={() => setTab('plan')}>月間の計画</button>
+            </nav>
+          )}
         </div>
         <div className="board-who">
-          <span className="board-user">{affiliation}／{name} さん</span>
+          <span className="board-user">{affiliation}／{name} さん{guest && '（ゲスト）'}</span>
           <button className="board-logout" onClick={logout}>ログアウト</button>
         </div>
       </header>
       <main className="board-main">
-        <p className="mp-staff-me">{affiliation}／{name} さん</p>
+        <p className="mp-staff-me">{affiliation}／{name} さん{guest && '（ゲスト）'}</p>
         {tab === 'report' ? <ReportTab me={name} /> : <PlanTab me={name} />}
       </main>
     </>

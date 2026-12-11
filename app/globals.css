@@ -1893,6 +1893,9 @@ a.ai-source:hover { background: #e2ecf6; }
 .ib-tel-none { color: #b6bec7; }
 .ib-table.inline .ib-tel input { min-width: 128px; }
 .ib-over { color: #b03a2e; font-weight: 700; }
+/* 最終受付の「再」：問い合わせ日より後に HP フォームから再申込があった人 */
+.ib-re { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 1.5; color: #fff; background: #c0602a; vertical-align: 1px; }
+.ib-re-tag { color: #c0602a; font-weight: 700; }
 .ib-school { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 .ib-th-note { min-width: 200px; }
 .ib-note-cell { white-space: normal; min-width: 200px; max-width: 420px; color: #2f363d; font-size: 13px; line-height: 1.5;
@@ -2237,6 +2240,7 @@ a.ai-source:hover { background: #e2ecf6; }
   .ib-table .frz-no { left: var(--frz-no, 0); }
   .ib-table .frz-dm { left: var(--frz-dm, 0); }
   .ib-table .frz-date { left: var(--frz-date, 0); }
+  .ib-table .frz-received { left: var(--frz-received, 0); }
   .ib-table .frz-studentName { left: var(--frz-studentName, 0); }
   .ib-table .frz-last { box-shadow: 6px 0 6px -6px rgba(0,0,0,.2); }
   .ib-row.current td.frz-last { box-shadow: 6px 0 6px -6px rgba(0,0,0,.2); }

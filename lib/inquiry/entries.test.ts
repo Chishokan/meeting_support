@@ -13,6 +13,8 @@ import {
   entryToSheetRow,
   gradeFromForm,
   courseOf,
+  isReapplied,
+  lastReceivedAt,
   keiriBaseFrom,
   keiriCsv,
   keiriPatch,
@@ -345,4 +347,47 @@ test('保存の結果は経理の項目だけを重ね、台帳の項目は残�
   assert.equal(merged.updatedBy, '宮ケ中葉子');
   assert.equal(merged.studentName, row.studentName);
   assert.equal(merged.note, row.note); // 申込の内容は保存の応答で上書きしない
+});
+
+// ---- 最終受付（問合せ管理の一覧の並び） --------------------------------------------
+
+test('最終受付：HP フォームの再申込があれば、その日時が最終受付になる', () => {
+  const note = '[12/10 09:30 HPフォーム:冬期講習お申込] 希望コース:中2\n[11/20 10:00 山田] 話せた\n[9/18 14:05 HPフォーム:資料請求] 内容:案内希望';
+  const last = lastReceivedAt({ date: '2026-09-18', note }, '2026-12-11');
+  assert.equal(last, '2026-12-10 09:30');
+  assert.equal(isReapplied({ date: '2026-09-18', note }, last), true);
+});
+
+test('最終受付：フォームの記録が問い合わせ日と同じ日なら再申込ではない', () => {
+  const r = { date: '2026-12-10', note: '[12/10 09:30 HPフォーム:資料請求] 内容:案内希望' };
+  const last = lastReceivedAt(r, '2026-12-11');
+  assert.equal(last, '2026-12-10 09:30');
+  assert.equal(isReapplied(r, last), false);
+});
+
+test('最終受付：教室のメモ（[日付 名前]）は数えず、問い合わせ日のまま', () => {
+  const r = { date: '2026-10-01', note: '[12/09 15:00 田中] 不通' };
+  assert.equal(lastReceivedAt(r, '2026-12-11'), '2026-10-01');
+});
+
+test('最終受付：今日より先の月日は前の年の受付とみなす', () => {
+  const r = { date: '2026-12-01', note: '[12/20 10:00 HPフォーム:冬期講習お申込] 希望コース:A' };
+  // 2027-01-10 に見ると、12/20 は 2026-12-20
+  assert.equal(lastReceivedAt(r, '2027-01-10'), '2026-12-20 10:00');
+});
+
+test('最終受付：問い合わせ日が読めず記録も無ければ空', () => {
+  assert.equal(lastReceivedAt({ date: '5/21.6/29', note: '' }, '2026-12-11'), '');
+  assert.equal(isReapplied({ date: '5/21.6/29', note: '' }, ''), false);
+});
+
+test('最終受付：新しい順に並べると再申込の人が上に来る', () => {
+  const today = '2026-12-11';
+  const rows = [
+    { id: 'a', date: '2026-12-05', note: '' },
+    { id: 'b', date: '2026-09-01', note: '[12/10 18:00 HPフォーム:冬期講習お申込] 希望コース:中3' },
+    { id: 'c', date: '2026-11-30', note: '' },
+  ];
+  const order = rows.map((r) => ({ id: r.id, k: lastReceivedAt(r, today) })).sort((x, y) => y.k.localeCompare(x.k)).map((x) => x.id);
+  assert.deepEqual(order, ['b', 'a', 'c']);
 });
