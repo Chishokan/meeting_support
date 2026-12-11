@@ -48,6 +48,7 @@ test('スタッフでも、ログイン・ログアウトと別のログイン�
     '/login', '/api/login', '/api/logout', '/api/auth/login', '/api/auth/handoff',
     '/exam/abc123', '/api/exam/abc123', '/monpai-staff', '/monpai-staff/login', '/api/monpai-staff/records',
     '/sukima', '/api/sukima/slots', '/api/sukima/apply',
+    '/recruit-chat', '/recruit-chat/widget.js', '/api/recruit-chat',
   ]) {
     assert.equal(roleCanOpenPath('teacher', p), true, p);
   }
@@ -58,7 +59,7 @@ test('スタッフは、ほかのアプリの画面・API・マニュアルの�
 });
 
 test('前方一致は「/」の区切りまで見る（似た名前の別の URL を通さない）', () => {
-  for (const p of ['/events', '/aix', '/dashboard2', '/api/eventx', '/monpai-staffx', '/loginx', '/api/exams', '/sukimax', '/api/monpai/sukima']) {
+  for (const p of ['/events', '/aix', '/dashboard2', '/api/eventx', '/monpai-staffx', '/loginx', '/api/exams', '/sukimax', '/api/monpai/sukima', '/recruit-chatx']) {
     assert.equal(roleCanOpenPath('teacher', p), false, p);
   }
 });
