@@ -1193,6 +1193,38 @@ node scripts/check-yoko.mjs --confirmed # 確定のものだけ（不足があ�
 - 応募画面は採用LINEの中で開く前提。LINE の外のブラウザで開くと LINE ログインの画面に移る
 - 採用LINEの Webhook は「紹介のお願い 自動送信」の Apps Script が受けている。応募の文（【門配スキマ応募】）は入社登録ではないので、Apps Script は何もしない
 
+## 採用チャット（採用サイト・募集ページの「AIに質問」。/recruit-chat）
+採用サイト（chishokan.co.jp/recruit/。WordPress）と職種別の募集ページ（/recruit/lp/…）の右下に出す、応募を考えている人の質問に答える窓
+（人事の依頼、2026-12-11。外部のチャットボットサービスは使わず、このアプリの Claude API で答える方式を人事が選んだ）。
+ログインなしで、外のサイトから呼ばれる。答えの元は、採用サイトなどで公開している内容だけ。
+
+しくみ：
+1. 採用サイトのページに `<script src="https://meeting-support.vercel.app/recruit-chat/widget.js" defer></script>` を1行足すと、右下に［AIに質問］が出る
+   （`public/recruit-chat/widget.js`。Shadow DOM の中に作るので、テーマの CSS の影響を受けない。会話はそのタブを閉じるまで sessionStorage に残る）
+2. 窓から `POST /api/recruit-chat`（`app/api/recruit-chat/route.ts`）へ会話を送る。本文は JSON 文字列で、Content-Type は text/plain（CORS の事前確認を省く）。
+   答えは文字のまま流して返す
+3. 断るとき（長すぎる・回数が多すぎる・止めている）は、画面にそのまま出せる文を 4xx/5xx で返す（文は `lib/recruitChat/prompt.ts` の REFUSALS）
+4. 質問と答えは会話ログ（`logInteraction`。利用者は「採用サイトの訪問者」、部門は「採用チャット」）に残す。よく来る質問を回答資料に足すのに使う
+
+画面・ファイル：
+- 答えの元（回答資料）`lib/recruitChat/answerSource.md` ★条件・窓口が変わったらここを直す（直すと答えが変わる。ビルド時に文字列として取り込む）。
+  公開している内容だけを書く。採用サイトの募集要項と食い違わないように、採用サイトを直したらここもそろえる
+- 答え方の決まり（システムプロンプト）`lib/recruitChat/prompt.ts`。回答資料と決まりは毎回同じ文にして、キャッシュを効かせる（ページの一言はその後ろ）
+- 入口の決まり `lib/recruitChat/guard.ts`（会話の形・1回400字・1会話10問まで・呼んでよい Origin・回数の上限）。テストは `npm test`（lib/recruitChat/guard.test.ts）
+- 窓 `public/recruit-chat/widget.js`。`data-page`（toshin・teacher・red-hiu・parttime・mid・new。省略すると URL から決める）で、最初に出す質問のボタンと、
+  AI に伝える「どのページを見ているか」が変わる。`data-position="left"`・`data-bottom`・`data-bottom-mobile`（px）で位置を変えられる
+- お試しページ `/recruit-chat`（`?page=toshin` などで、どのページとして聞くかを変える）。採用サイトに載せる前の確認に使う
+- 計測：窓を開いた・送った・採用LINEを押したときに、ページの dataLayer へ `recruit_chat_open`・`recruit_chat_send`・`recruit_chat_line_click` を送る
+  （採用サイトの Googleタグマネージャーでイベントとして拾えば GA4 で数えられる）
+
+設定（Vercel の環境変数。どれも任意）：`RECRUIT_CHAT_MODEL`（既定 claude-opus-5-5）・`RECRUIT_CHAT_ORIGINS`（既定 chishokan.co.jp）・
+`RECRUIT_CHAT_DAILY_MAX`（サーバ1台あたり1日の上限。既定 500）・`RECRUIT_CHAT_OFF=1`（止める）。`ANTHROPIC_API_KEY` はほかのアプリと同じもの
+
+触るときの注意：
+- 外から誰でも呼べる。Origin の確認と回数の上限（サーバ1台ごとの目安）だけなので、**費用の上限は Anthropic の管理画面（Limits）で必ず決めておく**
+- 年齢・性別の条件、別会社（チャイルドハート・夢未来）の募集は答えない決まりにしている。回答資料に足さない
+- 採用サイトから外すときは、WordPress のページから script の1行を消す（すぐ止めたいときは `RECRUIT_CHAT_OFF=1`）
+
 ## 適性検査アプリ（講師・事務スタッフ・社員の採用選考）
 現行の「塾講師適性検査」（Zinzycle社の受託システム。100問・はい／いいえ・A/B/C判定）を移したもの。
 講師（学生パート講師）だけでなく、**事務スタッフ・社員**も判定できる。設計の詳細は
