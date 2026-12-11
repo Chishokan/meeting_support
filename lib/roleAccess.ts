@@ -67,6 +67,7 @@ export const APP_PATHS: Record<RoleAppId, readonly string[]> = {
  *   ・ログイン・ログアウト（スタッフがログインしたままの端末で、社員がログインし直せるように）
  *   ・智翔館アプリのログインを使わない画面（適性検査の受検＝受検URLのトークン、門配スタッフ＝別のログイン、
  *     スキマバイトの応募＝採用LINEの中で開く画面。LINE のアカウントで確かめる）
+ *   ・採用チャット（採用サイトに載せる「AIに質問」の窓・そのお試しページ・受け口の API。ログインを使わない）
  */
 export const OPEN_PATHS: readonly string[] = [
   '/login',
@@ -80,6 +81,8 @@ export const OPEN_PATHS: readonly string[] = [
   '/api/monpai-staff',
   '/sukima',
   '/api/sukima',
+  '/recruit-chat',
+  '/api/recruit-chat',
 ];
 
 /** path が prefix と同じか、その下か（/monpai が /monpai-staff に、/event が /events に当たらないように）。 */
