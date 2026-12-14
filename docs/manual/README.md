@@ -94,6 +94,23 @@
 - 成績入力の画面の文言・ボタン（色・並び）、入力シートの列、取り込みの確認の文言を変えたら、原稿と写真を直し、PDF を作り直して `lib/manuals.ts` の版・ファイル名を直す
 - 動画版「成績管理 成績入力」（約3分30秒。配布は `public/manual/seiseki-entry.mp4`・`seiseki-entry-poster.jpg`。ナレーションは音読さん）の台本・写真・作り方は `video/seiseki-entry/`（写真はこのスクリプトの出力から作る）
 
+# 成績管理 成績表の印刷・校舎平均 マニュアル／面談画面 使い方マニュアル（v1.0.0）
+
+成績管理の「成績表・順位表」（/moshi/report）と「面談（個人成績）」（/moshi/interview）の手引き。2冊は同じ架空のデータ・同じ撮影スクリプトで作る。v1.38.0 の画面で作成（2026年11月）。
+
+| ファイル | 中身 |
+|---|---|
+| `../../public/manual/seiseki-print-manual-v1.0.0.pdf` | 「成績表の印刷・校舎平均」の配布用 PDF（A4・12ページ）。個人成績表の印刷と見方、県一斉模試、平均点、順位表 |
+| `../../public/manual/seiseki-interview-manual-v1.0.0.pdf` | 「面談画面 使い方」の配布用 PDF（A4・13ページ）。生徒の選び方、成績一覧、志望校判定、過去テスト一覧、大きく表示・印刷、県一斉模試 |
+| `seiseki-print-manual.html`・`seiseki-interview-manual.html` | 原稿（成績入力 マニュアルと同じ書式。PDF はここから作る） |
+| `images/seiseki_rp_*.png`・`images/seiseki_iv_*.png` | 画面の写真（赤枠・番号つき） |
+| `seiseki/report-seed.mjs` | 写真用の架空のデータ（2026 本番レベル模試 7月・11月、県一斉模試 2026年10月、4校舎×6人。日野校 0006 は11月を未受験）を `.data/moshi.json` に作る（`node --experimental-strip-types docs/manual/seiseki/report-seed.mjs`） |
+| `seiseki/report-shots.js` | 写真を撮るスクリプト。成績管理の保存先を設定せずにアプリを手元で起動し（`npx next dev -p 3125`）、`node docs/manual/seiseki/report-shots.js docs/manual/images http://localhost:3125`（赤枠は撮るときに付ける）。`VIDEO=1` を付けると赤枠なしの写真と枠の位置の `.json` を出す（動画用） |
+| `seiseki/pdf.js` | PDF を作る（`node docs/manual/seiseki/pdf.js 原稿の絶対パス 出力.pdf '成績管理 成績表の印刷・校舎平均 マニュアル'`。面談は `'成績管理 面談画面 使い方マニュアル'`） |
+
+- 写真の生徒・職員の氏名、得点、志望校の判定は架空。本番のスプレッドシートには何も書き込んでいない
+- 動画版は「成績表の印刷・校舎平均」（約4分20秒、`video/seiseki-print/`）と「面談画面の使い方」（約4分、`video/seiseki-interview/`）。配布は `public/manual/seiseki-print.mp4`・`seiseki-interview.mp4` と `-poster.jpg`。ナレーションは音読さん
+
 # イベント申込管理 教室担当者マニュアル（v1.2.0）
 
 イベント申込管理（/event）の声掛け名簿の使い方をまとめた手引き（名簿の見方と「次にすること」、スイッチでの記録と保存の見方、一括で記録、

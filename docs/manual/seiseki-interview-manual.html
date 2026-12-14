@@ -1,0 +1,466 @@
+<title>成績管理 面談画面 使い方マニュアル</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+/* 縦1段の手引き。画面の写真に付けた赤い番号と、本文の赤い番号を対応させて読む。 */
+:root {
+  --bg: #f4f6f8;
+  --paper: #ffffff;
+  --ink: #1c2430;
+  --muted: #5b6573;
+  --navy: #1f4e78;
+  --navy-soft: #e8f0f8;
+  --line: #dde2e8;
+  --mark: #e0262f;
+  --warn-bg: #fff5e6;
+  --warn-line: #d98a1c;
+  --shot-frame: #cfd6de;
+  --font: 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151b; --paper: #182029; --ink: #e5e9ef; --muted: #a2acb8; --navy: #8fbbe6;
+    --navy-soft: #1d2b3a; --line: #2b3542; --mark: #ff5c63; --warn-bg: #2b2316; --warn-line: #d79a42;
+    --shot-frame: #3a4553; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151b; --paper: #182029; --ink: #e5e9ef; --muted: #a2acb8; --navy: #8fbbe6;
+  --navy-soft: #1d2b3a; --line: #2b3542; --mark: #ff5c63; --warn-bg: #2b2316; --warn-line: #d79a42;
+  --shot-frame: #3a4553; color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font); font-size: 15.5px; line-height: 1.85;
+  font-variant-numeric: tabular-nums;
+}
+.page {
+  max-width: 880px; margin: 0 auto;
+  padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px;
+}
+.sheet {
+  background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+  padding: clamp(20px, 4vw, 40px); min-width: 0;
+}
+
+/* 表紙 */
+.cover { display: grid; gap: 18px; }
+.cover .org { font-size: 13px; letter-spacing: .12em; color: var(--muted); }
+.cover h1 { margin: 0; font-size: clamp(28px, 5vw, 40px); line-height: 1.3; text-wrap: balance; color: var(--navy); }
+.cover .lead { margin: 0; max-width: 40em; }
+.cover dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; font-size: 14px; }
+.cover dt { color: var(--muted); }
+.cover dd { margin: 0; }
+.note-sample { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; margin: 0; }
+
+/* 目次 */
+.toc h2 { font-size: 18px; margin: 0 0 10px; }
+.toc ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.toc > ol > li > a { font-weight: 700; }
+.toc ol ol { display: grid; gap: 2px; margin-top: 4px; padding-left: 1.2em; font-size: 14px; }
+.toc a { color: var(--ink); text-decoration: none; }
+.toc a:hover, .toc a:focus-visible { color: var(--navy); text-decoration: underline; }
+
+/* 見出し */
+.chapter { display: grid; gap: 22px; }
+.chapter > header { display: grid; gap: 6px; border-bottom: 3px solid var(--navy); padding-bottom: 12px; }
+.eyebrow { font-size: 13px; letter-spacing: .14em; color: var(--navy); font-weight: 700; }
+.chapter h2 { margin: 0; font-size: clamp(22px, 3.6vw, 28px); line-height: 1.35; text-wrap: balance; }
+.chapter > header p { margin: 0; color: var(--muted); }
+section.sec { display: grid; gap: 14px; min-width: 0; }
+section.sec + section.sec { border-top: 1px solid var(--line); padding-top: 24px; }
+h3 { margin: 0; font-size: 19px; line-height: 1.45; text-wrap: balance; display: flex; gap: 10px; align-items: baseline; }
+h3 .no { color: var(--navy); font-size: 15px; flex: none; }
+h4 { margin: 6px 0 0; font-size: 16px; }
+p { margin: 0; }
+a { color: var(--navy); }
+
+/* 画面写真の赤い番号と同じ形 */
+.n {
+  display: inline-grid; place-items: center; flex: none;
+  width: 1.6em; height: 1.6em; border-radius: 50%;
+  background: var(--mark); color: #fff; font-weight: 700; font-size: 13px; line-height: 1;
+  vertical-align: .05em;
+}
+.btn {
+  display: inline-block; padding: 0 .5em; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--navy-soft); color: var(--navy); font-weight: 700; font-size: .92em; line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* 写真 */
+figure { margin: 0; display: grid; gap: 8px; break-inside: avoid; min-width: 0; }
+figure img {
+  display: block; width: 100%; max-width: 100%; height: auto;
+  border: 1px solid var(--shot-frame); border-radius: 10px; background: #fff;
+}
+figcaption { font-size: 13px; color: var(--muted); }
+.video video { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--shot-frame); background: #0e1520; }
+.print-only { display: none; }
+.fig-narrow img { max-width: 520px; }
+.fig-card img { max-width: 480px; }
+.side-by-side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; }
+.w-sidebar { width: 238px; }
+.w-side { width: 340px; }
+.phones { display: flex; flex-wrap: wrap; gap: 20px; }
+.phones figure { width: min(240px, 100%); }
+
+/* 番号の説明 */
+.legend { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.legend li { display: grid; grid-template-columns: 1.6em 1fr; gap: 10px; align-items: start; }
+.legend .n { margin-top: .2em; font-size: 13px; }
+.legend b { font-weight: 700; }
+
+/* 手順 */
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: st; display: grid; gap: 10px; }
+.steps > li { counter-increment: st; display: grid; grid-template-columns: 2em 1fr; gap: 8px; }
+.steps > li::before {
+  content: counter(st); width: 1.75em; height: 1.75em; border-radius: 6px; margin-top: .15em;
+  display: grid; place-items: center; background: var(--navy); color: var(--paper); font-weight: 700; font-size: 14px;
+}
+ul.plain { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+
+/* 補足 */
+.box { border-radius: 10px; padding: 14px 18px; display: grid; gap: 6px; border: 1px solid var(--line); }
+.box > .box-title { font-weight: 700; font-size: 14px; letter-spacing: .04em; }
+.box.tip { background: var(--navy-soft); border-color: transparent; }
+.box.tip > .box-title { color: var(--navy); }
+.box.warn { background: var(--warn-bg); border-color: transparent; border-left: 4px solid var(--warn-line); }
+.box.warn > .box-title { color: var(--warn-line); }
+.box.recommend { border: 2px solid var(--navy); }
+.box.recommend > .box-title { color: var(--navy); font-size: 15px; }
+
+/* 流れ図 */
+.loop { display: grid; gap: 10px; }
+.loop ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.loop li {
+  position: relative; border: 1.5px solid var(--navy); border-radius: 10px; padding: 10px 12px;
+  display: grid; gap: 2px; background: var(--paper);
+}
+.loop li .k { font-size: 12px; color: var(--navy); font-weight: 700; letter-spacing: .08em; }
+.loop li .t { font-weight: 700; line-height: 1.4; }
+.loop li .d { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.loop li:not(:last-child)::after {
+  content: "→"; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%);
+  color: var(--navy); font-weight: 700; background: var(--paper); line-height: 1;
+}
+.loop .back {
+  border: 1.5px dashed var(--navy); border-radius: 10px; padding: 6px 12px; text-align: center;
+  color: var(--navy); font-weight: 700; font-size: 14px;
+}
+
+/* 表 */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+th { background: var(--navy-soft); color: var(--ink); font-weight: 700; }
+td.num { white-space: nowrap; font-weight: 700; }
+
+footer.end { text-align: center; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 680px) {
+  .side-by-side { grid-template-columns: minmax(0, 1fr); }
+  .w-sidebar, .w-side { width: auto; max-width: min(340px, 100%); }
+  .loop ol { grid-template-columns: 1fr 1fr; }
+  .loop li:nth-child(2)::after { content: none; }
+}
+@media (max-width: 420px) {
+  .loop ol { grid-template-columns: 1fr; }
+  .loop li::after { content: none !important; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+@media print {
+  :root { --bg: #fff; }
+  body { font-size: 10.5pt; line-height: 1.75; }
+  .page { max-width: none; padding: 0; gap: 0; }
+  .sheet { border: 0; border-radius: 0; padding: 0; }
+  .cover { min-height: 240mm; align-content: center; }
+  .toc, .chapter { break-before: page; }
+  section.sec { break-before: auto; }
+  .page, .cover, .chapter, section.sec, figure { display: block; }
+  .chapter > * + *, section.sec > * + * { margin-top: 12px; }
+  .chapter > header + * { margin-top: 18px; }
+  section.sec + section.sec { margin-top: 22px; }
+  .cover > * + * { margin-top: 14px; }
+  figcaption { margin-top: 4px; }
+  h3, h4 { break-after: avoid; }
+  figure, .box, .loop, table, .legend li { break-inside: avoid; }
+  figure img { max-height: 200mm; width: auto; max-width: 100%; }
+  .side-by-side { display: flow-root; }
+  .side-by-side > figure { float: left; margin: 0 8mm 4mm 0; }
+  .side-by-side > figure img { width: 100%; max-height: none; }
+  .w-sidebar { width: 60mm; }
+  .w-side { width: 78mm; }
+  a { color: var(--ink); text-decoration: none; }
+  footer.end { display: none; }
+  .video { display: none; }
+  .print-only { display: block; color: var(--muted); }
+}
+.fig-login img { max-width: 560px; }
+.fig-color img { max-width: 420px; }
+.fig-bar img { max-width: 520px; }
+.mail { font-family: var(--font); white-space: pre-wrap; background: var(--paper); border: 1px dashed var(--shot-frame); border-radius: 10px; padding: 14px 18px; font-size: 14px; line-height: 1.75; margin: 0; }
+@media print { .fig-login img { width: 120mm; } .fig-color img { width: 85mm; } .fig-bar img { width: 110mm; } }
+.fig-menu img { max-width: 620px; }
+.fig-import img { max-width: 760px; }
+.numtable { table-layout: fixed; }
+.numtable th:nth-child(1) { width: 30%; }
+.numtable th:nth-child(2) { width: 32%; }
+@media print { .fig-menu img { width: 125mm; }  }
+.fig-actions img { max-width: 760px; }
+.fig-dialog img { max-width: 640px; }
+.csvtable td:first-child { white-space: nowrap; font-weight: 700; }
+.csvtable td.in { color: var(--mark); font-weight: 700; }
+kbd { display: inline-block; padding: 0 .4em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; font-family: var(--font); font-size: .9em; line-height: 1.5; background: var(--paper); }
+@media print { .fig-actions img { width: 170mm; } .fig-dialog img { width: 140mm; } }
+.fig-sheet img { max-width: 100%; }
+.maptable { table-layout: fixed; }
+.maptable th:nth-child(1) { width: 10%; }
+.maptable th:nth-child(2) { width: 26%; }
+.fig-btns img { max-width: 760px; }
+@media print { .fig-big img { width: 170mm; } }
+</style>
+
+<div class="page">
+
+<header class="sheet cover" id="top">
+  <div class="org">株式会社智翔館　社内向け</div>
+  <h1>成績管理<br>面談画面 使い方マニュアル</h1>
+  <p class="lead">面談のときに、成績管理の「面談（個人成績）」の画面で、生徒1人の成績・前回との比較・志望校判定・これまでの回を確かめ、そのまま生徒・保護者に見せる方法をまとめています。成績表をまとめて印刷する方法と校舎平均は「成績管理 成績表の印刷・校舎平均 マニュアル」をご覧ください。</p>
+  <dl>
+    <dt>対象</dt><dd>成績管理を使う職員（小中等部、総務・人事・支援・管理）。面談をする先生</dd>
+    <dt>アプリ</dt><dd>智翔館アプリ「成績管理」（v1.38.0・2026年11月の画面）</dd>
+    <dt>版</dt><dd>v1.0.0</dd>
+    <dt>最新版</dt><dd>智翔館アプリのヘルプデスク「マニュアル」タブからダウンロードできます</dd>
+    <dt>作成</dt><dd>2026年11月</dd>
+  </dl>
+  <p class="note-sample">※ 写真に写っている生徒・職員の氏名、得点、志望校の判定は、説明のために用意した架空の例です。</p>
+</header>
+
+<nav class="sheet toc" aria-label="目次">
+  <h2>目次</h2>
+  <ol>
+    <li><a href="#ch1">第1章　面談の画面を開く</a>
+      <ol>
+        <li><a href="#s1-1">1-1　生徒を選ぶ</a></li>
+      </ol>
+    </li>
+    <li><a href="#ch2">第2章　成績を見る</a>
+      <ol>
+        <li><a href="#s2-1">2-1　今回の成績と前回との比較</a></li>
+        <li><a href="#s2-2">2-2　設問別得点・偏差値の推移</a></li>
+      </ol>
+    </li>
+    <li><a href="#ch3">第3章　志望校判定と過去の回</a>
+      <ol>
+        <li><a href="#s3-1">3-1　志望校判定</a></li>
+        <li><a href="#s3-2">3-2　過去テスト一覧</a></li>
+      </ol>
+    </li>
+    <li><a href="#ch4">第4章　面談で見せる・印刷する</a>
+      <ol>
+        <li><a href="#s4-1">4-1　大きく表示（ほかの生徒を隠す）</a></li>
+        <li><a href="#s4-2">4-2　その場で成績表を印刷する</a></li>
+      </ol>
+    </li>
+    <li><a href="#ch5">第5章　県一斉模試で面談する</a>
+      <ol>
+        <li><a href="#s5-1">5-1　県一斉模試で面談する</a></li>
+      </ol>
+    </li>
+    <li><a href="#ch6">第6章　困ったとき</a></li>
+  </ol>
+</nav>
+
+<article class="sheet chapter" id="ch1">
+  <header>
+    <div class="eyebrow">第1章</div>
+    <h2>面談の画面を開く</h2>
+    <p>総合メニューの「成績管理」を開き、左のメニューの<b>面談（個人成績）</b>を押します。見る模試・回・校舎を選び、生徒を1人選びます。</p>
+  </header>
+
+  <section class="sec" id="s1-1">
+    <h3><span class="no">1-1</span>生徒を選ぶ</h3>
+    <ol class="steps">
+      <li><div>左のメニューの<b>面談（個人成績）</b>を押し、見る模試・回・校舎を選びます。</div></li>
+      <li><div>左の一覧で生徒の名前を押します。人数が多いときは、上の欄に氏名か受験番号を入れて探します。</div></li>
+      <li><div>続けて面談するときは<span class="btn">次の生徒 →</span>で、受験番号の順に次の生徒に進みます。</div></li>
+    </ol>
+    <figure><img src="images/seiseki_iv_01_screen.png" alt="面談（個人成績）の画面"><figcaption>図1　面談（個人成績）の画面</figcaption></figure>
+    <ol class="legend">
+      <li><span class="n">1</span><div><b>面談（個人成績）</b>　左のメニューのこの項目で開きます。</div></li>
+      <li><span class="n">2</span><div><b>探す</b>　氏名（空白は入れなくてかまいません）か受験番号の一部を入れると、一覧が絞られます。</div></li>
+      <li><span class="n">3</span><div><b>生徒の一覧</b>　受験番号・氏名と、5教科の塾内順位が出ます。未受験の生徒は押せません。</div></li>
+      <li><span class="n">4</span><div><b>← 前の生徒</b>／<b>次の生徒 →</b>　一覧の順に、前後の生徒に切り替えます。</div></li>
+      <li><span class="n">5</span><div><b>大きく表示</b>　左のメニューと生徒の一覧を隠します（第4章）。</div></li>
+      <li><span class="n">6</span><div><b>成績表を印刷</b>　この生徒の個人成績表（A4・横）を印刷します（第4章）。</div></li>
+      <li><span class="n">7</span><div><b>前回との比較</b>　この回より前のいちばん新しい回（11月なら10月の県一斉模試）と比べた、5教科の点数と偏差値の上がり下がり、前回の順位です。上がった点は緑で出ます。</div></li>
+      <li><span class="n">8</span><div><b>見るもの</b>　<b>成績一覧</b>・<b>志望校判定</b>・<b>過去テスト一覧</b>・<b>成績表</b>（印刷するのと同じ成績表）を切り替えます。</div></li>
+    </ol>
+    <div class="box warn">
+      <div class="box-title">ご注意</div>
+      <p>成績管理は生徒の氏名と成績を扱うため、小中等部と管理部門（総務・人事・支援・管理）の職員だけが開けます。それ以外の部門でログインすると「…の職員が使う画面です（生徒の氏名と成績を扱うため）」と出て、成績は出ません。印刷した成績表・書き出した CSV の扱いにもご注意ください。</p>
+    </div>
+  </section>
+</article>
+
+<article class="sheet chapter" id="ch2">
+  <header>
+    <div class="eyebrow">第2章</div>
+    <h2>成績を見る</h2>
+    <p><span class="btn">成績一覧</span>で、今回の成績、大問ごとの得点、これまでの回からの偏差値の動きを見ます。</p>
+  </header>
+
+  <section class="sec" id="s2-1">
+    <h3><span class="no">2-1</span>今回の成績と前回との比較</h3>
+    <p><span class="btn">成績一覧</span>の<span class="btn">今回の成績</span>では、教科ごとの得点・平均・偏差値・順位と、前回からの変化を1つの表で見られます。</p>
+    <figure><img src="images/seiseki_iv_02_now.png" alt="今回の成績"><figcaption>図2　今回の成績</figcaption></figure>
+    <ol class="legend">
+      <li><span class="n">1</span><div><b>成績一覧の中の切り替え</b>　<b>今回の成績</b>・<b>設問別得点</b>・<b>県全体の分布</b>・<b>教科別レーダーチャート</b>・<b>教科別偏差値推移</b>を切り替えます。</div></li>
+      <li><span class="n">2</span><div><b>偏差値グラフ</b>　色の帯が今回の偏差値、黒い縦線が前回（10月の県一斉模試）の偏差値です。帯が線より右に伸びていれば、前回より上がっています。</div></li>
+    </ol>
+    <ul class="plain">
+      <li><b>順位（塾内）</b>はこの回を受けた智翔館の生徒の中での順位、<b>県内順位（推定）</b>は同じ問題を県全体で受けたときの集計から出した目安です（問題が違う教科は「—」）。</li>
+      <li>右の<b>前回</b>の列に前回の得点・偏差値、<b>偏差値の差</b>に上がり下がり（下がったときは赤）が出ます。</li>
+    </ul>
+    <div class="box warn">
+      <div class="box-title">ご注意</div>
+      <p>塾内の順位・塾平均は、受験者全員の得点が入るまでは変わります。入力が終わっていない回で面談するときは、「順位はまだ変わることがある」とお伝えください。</p>
+    </div>
+  </section>
+
+  <section class="sec" id="s2-2">
+    <h3><span class="no">2-2</span>設問別得点・偏差値の推移</h3>
+    <p><span class="btn">設問別得点</span>では、大問ごとの得点率を塾平均・県平均と比べます。塾平均より低い大問は赤で出るので、「どこを復習するか」を話すときに使えます。</p>
+    <figure><img src="images/seiseki_iv_03_q.png" alt="設問別得点"><figcaption>図3　設問別得点（グラフの黒い線は塾平均）</figcaption></figure>
+    <p><span class="btn">教科別偏差値推移</span>では、同じ年度に受けた回（本番レベル模試と県一斉模試）の偏差値を、表とグラフで並べます。今回の回は【 】付きで右端に出ます。「10月県」のように「県」が付く列は県一斉模試です。</p>
+    <figure><img src="images/seiseki_iv_04_trend.png" alt="教科別偏差値推移"><figcaption>図4　教科別偏差値推移（左のグラフは5科・3科、右は教科ごと）</figcaption></figure>
+    <p><span class="btn">県全体の分布</span>は得点の分布の中での位置、<span class="btn">教科別レーダーチャート</span>は教科のバランスを見るときに使います。</p>
+  </section>
+</article>
+
+<article class="sheet chapter" id="ch3">
+  <header>
+    <div class="eyebrow">第3章</div>
+    <h2>志望校判定と過去の回</h2>
+    <p><span class="btn">志望校判定</span>で志望校ごとの判定と、次の判定まであと何点かを、<span class="btn">過去テスト一覧</span>でこれまでに受けた回を確かめます。</p>
+  </header>
+
+  <section class="sec" id="s3-1">
+    <h3><span class="no">3-1</span>志望校判定</h3>
+    <p><span class="btn">志望校判定</span>では、名簿に入っている第1〜第4志望ごとの判定と、あと何点で次の判定になるかを確かめます。</p>
+    <figure><img src="images/seiseki_iv_05_judge.png" alt="志望校判定"><figcaption>図5　志望校判定</figcaption></figure>
+    <ol class="legend">
+      <li><span class="n">1</span><div><b>志望校の一覧</b>　志望校ごとの判定（A〜E）、仮想順位、前回（10月の県一斉模試）の判定と合格確率です。<span class="btn">第2志望</span>などを押すと、下の情報がその学校に変わります。</div></li>
+      <li><span class="n">2</span><div><b>志望校情報</b>　判定教科（例：国数英1.5倍）、その計算での判定得点・判定偏差値、B判定の基準偏差値、仮想順位（入学後のおよその順位）、塾内の志望者の中の順位です。</div></li>
+      <li><span class="n">3</span><div><b>今回の判定</b>　大きく出るので、面談でそのまま見せられます。下に前回の判定・合格確率が並びます。</div></li>
+      <li><span class="n">4</span><div><b>判定ライン</b>　A〜D になる判定得点と、次の判定まであと何点かです。</div></li>
+    </ol>
+    <div class="box warn">
+      <div class="box-title">ご注意</div>
+      <p>判定・仮想順位は、県全体の模試の判定基準を参考にした<b>目安</b>です。判定基準の資料（県一斉模試の志望校別判定基準）に無い学校は、「この学校は判定基準の資料に無いため、判定は出していません」と出ます（第6章）。</p>
+    </div>
+  </section>
+
+  <section class="sec" id="s3-2">
+    <h3><span class="no">3-2</span>過去テスト一覧</h3>
+    <p><span class="btn">過去テスト一覧</span>には、この生徒が受けた回（本番レベル模試・県一斉模試）が新しい順に並びます。</p>
+    <figure><img src="images/seiseki_iv_06_past.png" alt="過去テスト一覧"><figcaption>図6　過去テスト一覧</figcaption></figure>
+    <ol class="legend">
+      <li><span class="n">1</span><div><b>この回を見る</b>　押すと、その回の成績に切り替わります（県一斉模試の回なら、見る模試も県一斉模試に切り替わります）。いま見ている回には「表示中」と出ます。</div></li>
+    </ol>
+    <p>県一斉模試の回は「校舎＋受験番号」、本番レベル模試の回は同じ氏名で、同じ生徒を探しています。出てこない回があるときは、第6章をご覧ください。</p>
+  </section>
+</article>
+
+<article class="sheet chapter" id="ch4">
+  <header>
+    <div class="eyebrow">第4章</div>
+    <h2>面談で見せる・印刷する</h2>
+    <p>画面を生徒・保護者に見せるときは、ほかの生徒の名前が映らないようにします。渡す成績表はその場で印刷できます。</p>
+  </header>
+
+  <section class="sec" id="s4-1">
+    <h3><span class="no">4-1</span>大きく表示（ほかの生徒を隠す）</h3>
+    <p>面談で画面を生徒・保護者に見せるときは、<span class="btn">大きく表示</span>を押します。左のメニューと生徒の一覧が消え、<b>ほかの生徒の名前が見えなくなります</b>。</p>
+    <figure class="fig-big"><img src="images/seiseki_iv_07_big.png" alt="大きく表示"><figcaption>図7　大きく表示にしたところ</figcaption></figure>
+    <ol class="legend">
+      <li><span class="n">1</span><div><b>一覧に戻る（Esc）</b>　押すか、キーボードの <kbd>Esc</kbd> で元の表示に戻ります。</div></li>
+    </ol>
+    <ul class="plain">
+      <li>大きく表示のままでも<span class="btn">次の生徒 →</span>で次の生徒に進めます。</li>
+    </ul>
+    <div class="box tip">
+      <div class="box-title">面談の前に</div>
+      <p>面談の前に、回と校舎を選び、<span class="btn">大きく表示</span>にしておくと、画面を見せるときにほかの生徒の名前が映りません。</p>
+    </div>
+  </section>
+
+  <section class="sec" id="s4-2">
+    <h3><span class="no">4-2</span>その場で成績表を印刷する</h3>
+    <p>面談のあとに渡す1枚は、<span class="btn">成績表を印刷</span>でその場で印刷できます。いま出している生徒の個人成績表（A4・横）が印刷されます。<span class="btn">成績表</span>のボタンを押すと、印刷されるものと同じ成績表を画面で確かめられます。</p>
+    <div class="box warn">
+      <div class="box-title">印刷の画面での設定</div>
+      <ul class="plain">
+        <li><b>レイアウト（向き）</b>：横（自動で横になります。縦になっていたら横に直します）</li>
+        <li><b>用紙サイズ</b>：A4</li>
+        <li><b>オプション</b>：「背景のグラフィック」にチェック（Chrome・Edge は「詳細設定」の中にあります）</li>
+      </ul>
+    </div>
+    <p>何人分もまとめて印刷するときは、「成績表・順位表」の画面の<span class="btn">個人成績表</span>を使います（「成績管理 成績表の印刷・校舎平均 マニュアル」）。</p>
+  </section>
+</article>
+
+<article class="sheet chapter" id="ch5">
+  <header>
+    <div class="eyebrow">第5章</div>
+    <h2>県一斉模試で面談する</h2>
+    <p>県一斉模試の成績でも、同じ形の画面で面談できます。</p>
+  </header>
+
+  <section class="sec" id="s5-1">
+    <h3><span class="no">5-1</span>県一斉模試で面談する</h3>
+    <p>見る模試を<b>県一斉模試</b>にすると、県一斉模試の成績で同じ形の画面が出ます。使い方は本番レベル模試と同じです。</p>
+    <figure><img src="images/seiseki_iv_08_ken.png" alt="県一斉模試の面談画面"><figcaption>図8　県一斉模試の面談画面</figcaption></figure>
+    <ol class="legend">
+      <li><span class="n">1</span><div><b>県一斉模試</b>　押すと、県一斉模試の成績に切り替わります。</div></li>
+      <li><span class="n">2</span><div><b>回</b>　取り込んである県一斉模試の回を選びます。</div></li>
+    </ol>
+    <p>得点・偏差値・県内順位・判定・合格確率は、県一斉模試の集計（県全体）の値です。内申点が取り込まれていれば、氏名の横に出ます。</p>
+  </section>
+</article>
+
+<article class="sheet chapter" id="ch6">
+  <header>
+    <div class="eyebrow">第6章</div>
+    <h2>困ったとき</h2>
+  </header>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>こんなとき</th><th>どうすればよいか</th></tr></thead>
+      <tbody>
+        <tr><td>「…の職員が使う画面です」と出る</td><td>成績管理を使える部門（小中等部・管理部門）でログインしているか確かめます。部門が違うときは管理者に連絡してください。</td></tr>
+        <tr><td>生徒が一覧にいない</td><td>見る模試・回・校舎を確かめます。名簿にいない生徒は、成績入力の［＋ 生徒を追加］で足します（成績管理 生徒の追加 マニュアル）。</td></tr>
+        <tr><td>名前が押せない・「未受験」と出る</td><td>その回の得点が1つも入っていません。成績入力で得点を入れるか、［受験しない］になっていないか確かめます。</td></tr>
+        <tr><td>前に見たときと順位が違う</td><td>塾内順位は、得点が入っている生徒の中で計算しています。あとから得点が入ると変わります。全校舎・全教科の入力が終わってから確かめてください。</td></tr>
+        <tr><td>志望校判定が空いている・「判定は出していません」と出る</td><td>名簿の「名簿・志望校」に志望校が入っているか確かめます。志望校が判定基準の資料（県一斉模試の志望校別判定基準）に無い学校のときは、「この学校は判定基準の資料に無いため、判定は出していません」と出ます。判定教科の得点がそろっていないときも判定は出ません。</td></tr>
+        <tr><td>前回との比較・過去の回が出ない</td><td>県一斉模試は「校舎＋受験番号」、本番レベル模試は同じ氏名で同じ生徒を探しています。受験番号や氏名（空白の位置など）が回によって違わないか確かめます。県一斉模試がまだ取り込まれていないこともあります。</td></tr>
+        <tr><td>印刷すると色が出ない</td><td>印刷の画面で「背景のグラフィック」にチェックを入れます。</td></tr>
+        <tr><td>個人成績表が縦や2枚に分かれて印刷される</td><td>印刷の画面で、向きを横、用紙を A4、倍率を「既定」にします。</td></tr>
+        <tr><td>県一斉模試に切り替えても何も出ない</td><td>県一斉模試の成績がまだ取り込まれていません。管理部門に連絡してください。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>ご不明な点や不具合は、ヘルプデスクの「ご意見・不具合の報告」からお知らせください。</p>
+</article>
+
+<footer class="end"><a href="#top">↑ 表紙へ戻る</a></footer>
+
+</div>
