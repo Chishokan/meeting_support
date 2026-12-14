@@ -13,6 +13,8 @@ export default function PortalPage() {
   const apps = PORTAL_APPS.filter((a) => roleCanUseApp(s?.role, a.id));
   // 新着のお知らせ（議事録・事前共有・数値報告と門配の未入力・動画）は社員だけに出す。スタッフ（講師・アルバイト）には出さない。
   const showNews = isEmployeeRole(s?.role);
+  // スタッフには、アプリの一部の画面だけを開いていることがある（ヘルプデスクは研修だけ）。カードの開く先と説明をそれに合わせる。
+  const staffView = !showNews;
 
   return (
     <div className="portal">
@@ -23,6 +25,7 @@ export default function PortalPage() {
           const allowed = !a.canUse || a.canUse(campus, name, s?.role);
           if (!allowed && a.hideIfDenied) return null;
           const open = a.status === 'ready' && allowed;
+          const href = (staffView && a.staffHref) || a.href;
           const body = (
             <>
               <div className="portal-card-head">
@@ -30,7 +33,7 @@ export default function PortalPage() {
                 {a.status === 'soon' && <span className="portal-badge">準備中</span>}
                 {a.devNote && <span className="portal-badge dev">開発中</span>}
               </div>
-              <p className="portal-card-desc">{a.desc}</p>
+              <p className="portal-card-desc">{(staffView && a.staffDesc) || a.desc}</p>
               {a.devNote && <p className="portal-card-note dev">{a.devNote}</p>}
               {a.status === 'ready' && !allowed && a.deniedNote && (
                 <p className="portal-card-note">{a.deniedNote}</p>
@@ -39,13 +42,13 @@ export default function PortalPage() {
           );
           if (open && a.external) {
             return (
-              <a key={a.id} href={a.href} className="portal-card" target="_blank" rel="noopener noreferrer">
+              <a key={a.id} href={href} className="portal-card" target="_blank" rel="noopener noreferrer">
                 {body}
               </a>
             );
           }
           return open ? (
-            <Link key={a.id} href={a.href} className="portal-card">
+            <Link key={a.id} href={href} className="portal-card">
               {body}
             </Link>
           ) : (
