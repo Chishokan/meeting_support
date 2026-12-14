@@ -116,7 +116,7 @@ export const PORTAL_APPS: PortalApp[] = [
   {
     id: 'helpdesk',
     name: 'ヘルプデスク',
-    desc: '操作マニュアル、ご意見・不具合の報告',
+    desc: '操作マニュアル、研修動画・資料、ご意見・不具合の報告',
     href: '/helpdesk/manual',
     status: 'ready',
   },

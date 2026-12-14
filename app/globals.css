@@ -2540,6 +2540,34 @@ a.portal-card:hover { border-color: var(--navy); box-shadow: 0 2px 10px rgba(31,
   .manual-item { padding: 14px 16px; }
 }
 
+/* ============ ヘルプデスク：研修（/helpdesk/training。components/TrainingBrowser.tsx）============ */
+/* 一覧・目次・検索はマニュアルの manual-* / mb-* をそのまま使い、研修だけのものをここに足す */
+.tr-no {
+  flex: none; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 8px;
+  color: var(--navy); background: #eaf1f8;
+}
+.tr-toc-no { flex: none; min-width: 18px; font-size: 10.5px; font-weight: 700; color: #8a94a0; text-align: right; }
+.tr-item { scroll-margin-top: 72px; }
+.tr-item:target { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(31, 78, 120, .12); }
+.tr-video { display: grid; gap: 8px; }
+.tr-video-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.tr-video-label { font-size: 13px; font-weight: 700; color: #444; }
+.tr-play {
+  font: inherit; font-size: 13px; font-weight: 700; color: #8a4b0f; background: #fdf0e1;
+  border: 1px solid #f3dcc0; border-radius: 8px; padding: 7px 14px; cursor: pointer;
+}
+.tr-play:hover { background: #fbe6cd; }
+.tr-yt { font-size: 12.5px; font-weight: 700; color: var(--navy); }
+.tr-frame { position: relative; width: 100%; max-width: 720px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0e1520; }
+.tr-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.tr-docs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tr-doc { display: inline-flex; align-items: center; gap: 8px; }
+.tr-doc-kind { font-size: 11px; font-weight: 600; color: #8a94a0; }
+.tr-pending { margin: 0; font-size: 12.5px; color: #8a94a0; }
+@media (max-width: 860px) {
+  .tr-item { scroll-margin-top: 100px; }
+}
+
 /* 今のバージョン表示（package.json の version。docs/release.md） */
 .app-version { font-size: 10.5px; color: #a0a8b2; margin-top: 8px; }
 .portal-version { margin: 32px 0 0; font-size: 11.5px; color: #a0a8b2; text-align: center; }
