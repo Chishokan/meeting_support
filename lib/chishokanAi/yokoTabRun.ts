@@ -49,7 +49,10 @@ export async function runCreateYokoTab(
         ? 'Apps Script で Google Docs API（サービス）が有効になっていません。管理者に、Apps Script の「サービス」に Google Docs API を追加してもらってください'
         : s(j.reason) === 'open_failed'
           ? 'テンプレートのドキュメントを開けませんでした（Apps Script を動かすアカウントに編集の権限が要ります）'
-          : `要項のタブを作れませんでした（${s(j.reason)}${j.detail ? `：${s(j.detail).slice(0, 120)}` : ''}）`;
+          : s(j.reason) === 'duplicate_title'
+            ? `同じ名前「${v.title}」のタブが、中身の入った状態ですでにあります（${s(j.url)}）。そのタブを直すか、講座名を変えて作り直すかを職員に聞く`
+            : `要項のタブを作れませんでした（${s(j.reason)}${j.detail ? `：${s(j.detail).slice(0, 120)}` : ''}）` +
+              (j.url ? `。作りかけのタブが残っています：${s(j.url)}（中身が空なら、同じ講座名でもう一度作るとそのタブに書きます）` : '');
     return { text: `${why}。職員にそのことを伝える。「作りました」とは書かない。`, made: '' };
   }
   return {
