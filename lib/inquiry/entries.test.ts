@@ -11,10 +11,20 @@ import {
   entryKey,
   entryKindOf,
   entryToSheetRow,
+  gradeFromForm,
+  courseOf,
+  isReapplied,
+  lastReceivedAt,
   keiriBaseFrom,
   keiriCsv,
   keiriPatch,
+  mergeSavedEntry,
+  nameKey,
+  noteItems,
+  noteValue,
+  optimisticRow,
   parseNoteChunks,
+  samePerson,
   splitGuardian,
   validateKeiriEdit,
   ENTRY_FIELDS,
@@ -227,4 +237,157 @@ test('CSV はこの画面の項目だけ。数式として開かれる値は文�
   assert.ok(line.includes(`"'=HYPERLINK(""http://x"")"`));
   assert.ok(line.includes('"確認 ""済"""'));
   assert.equal(line.includes('見送り'), false);
+});
+
+// ---- 兄弟の判定 -----------------------------------------------------------------
+
+test('同じ生徒が台帳に2行あっても兄弟にしない（空白・異体字・ふりがなだけの登録）', () => {
+  const phone = '090-0000-0009';
+  const records = [
+    rec({ id: 'a', studentName: '髙橋 陽向', kana: 'たかはし ひなた', phone }),
+    rec({ id: 'b', studentName: '高橋陽向', kana: '', phone, campus: 'その他' }),        // 異体字・空白なし
+    rec({ id: 'c', studentName: 'たかはしひなた', kana: '', phone, campus: '未分類' }),   // ひらがなだけで登録
+    rec({ id: 'd', studentName: '高橋　陽向', kana: 'タカハシ ヒナタ', phone }),          // カタカナのふりがな
+  ];
+  const rows = buildKeiriRows(records, [ent({ id: 'e1', inquiryId: 'a' })]);
+  assert.equal(rows[0].sibling, false);
+  assert.deepEqual(rows[0].siblingNames, []);
+});
+
+test('同じ電話番号で別の生徒がいれば兄弟にし、その生徒を出す（同じ兄弟の重複は1人にまとめる）', () => {
+  const phone = '090-0000-0009';
+  const records = [
+    rec({ id: 'a', studentName: '髙橋 陽向', kana: 'たかはし ひなた', phone, grade: '中２' }),
+    rec({ id: 'b', studentName: '高橋陽向', kana: '', phone }),
+    rec({ id: 'c', studentName: '高橋 大翔', kana: 'たかはし はると', phone, grade: '小６', campus: '日野校' }),
+    rec({ id: 'd', studentName: '髙橋大翔', kana: '', phone, grade: '小６', campus: 'その他' }),
+    rec({ id: 'x', studentName: '田中 葵', phone: '090-1111-2222' }),
+  ];
+  const rows = buildKeiriRows(records, [ent({ id: 'e1', inquiryId: 'a' }), ent({ id: 'e2', inquiryId: 'x', appliedAt: '2026-12-01 09:00' })]);
+  assert.equal(rows[0].sibling, true);
+  assert.deepEqual(rows[0].siblingNames, ['高橋 大翔（小６・日野校）']);
+  assert.equal(rows[1].sibling, false);
+});
+
+test('氏名のキーは空白・全角半角・異体字・カタカナをそろえる', () => {
+  assert.equal(nameKey('山﨑　ＫＥＮ'), nameKey('山崎 ken'));
+  assert.equal(nameKey('タカハシ'), nameKey('たかはし'));
+  assert.equal(samePerson({ studentName: '渡邊 蓮', kana: '' }, { studentName: '渡辺蓮', kana: '' }), true);
+  assert.equal(samePerson({ studentName: '佐藤 陽向', kana: 'さとう ひなた' }, { studentName: '佐藤 大翔', kana: 'さとう はると' }), false);
+  assert.equal(samePerson({ studentName: '', kana: '' }, { studentName: '', kana: '' }), false);
+});
+
+// ---- フォームの内容を項目に分ける -----------------------------------------------
+
+test('備考を項目に分ける（項目名を見出しに直す・同意は出さない・同じ見出しはまとめる）', () => {
+  const note = 'your-chishokan:佐世保駅前校 ／ your-option-shogo:冬期講習会、県中入試チャレンジ会、実力判定テスト ／ your-option-nexta:いいえ ／ your-privacy:同意する ／ your-tokusho:同意する';
+  assert.deepEqual(noteItems(note), [
+    { label: '所属校舎', value: '佐世保駅前校' },
+    { label: '申込講座', value: '冬期講習会、県中入試チャレンジ会、実力判定テスト' },
+    { label: 'RED・ネクスタ所属', value: 'いいえ' },
+  ]);
+  assert.deepEqual(noteItems('your-option:ファイナルステージ ／ your-option-chu:正月特訓'), [{ label: '申込講座', value: 'ファイナルステージ、正月特訓' }]);
+  assert.deepEqual(noteItems('your-select:中学3年生 ／ your-date:1月9日（土） ／ your-honban-date:12/6(日)10:00~ 来校 ／ your-check:本番レベル模試のお申し込み ／ friend-name:田中さん ／ your-number:2名'), [
+    { label: '学年（フォームの選択）', value: '中学3年生' },
+    { label: '希望日', value: '1月9日（土）' },
+    { label: '受験日程', value: '12/6(日)10:00~ 来校' },
+    { label: '申込内容', value: '本番レベル模試のお申し込み' },
+    { label: 'ご紹介友人名', value: '田中さん' },
+    { label: '参加人数', value: '2名' },
+  ]);
+});
+
+test('項目名の無い部分はお問い合わせ内容にまとめる。知らない項目名はそのまま出す', () => {
+  assert.deepEqual(noteItems('相談事項:送迎について ／ 兄も通っています。時間は18:30以降を希望 ／ your-zzz:あいう ／ your-privacy:同意する ／'), [
+    { label: '相談事項', value: '送迎について' },
+    { label: 'お問い合わせ内容', value: '兄も通っています。時間は18:30以降を希望' },
+    { label: 'your-zzz', value: 'あいう' },
+  ]);
+  assert.deepEqual(noteItems(''), []);
+  assert.equal(noteValue('your-option-nexta:はい', 'RED・ネクスタ所属'), 'はい');
+  assert.equal(noteValue('', '申込講座'), '');
+});
+
+test('台帳の学年が空なら、フォームで選んだ学年を出す。希望コースが空なら申込講座を出す', () => {
+  assert.equal(gradeFromForm('中学3年生'), '中３');
+  assert.equal(gradeFromForm('新小6'), '新小６');
+  assert.equal(gradeFromForm('小学6年生'), '小６');
+  assert.equal(gradeFromForm('保護者'), '');
+  const rows = buildKeiriRows([rec({ grade: '' })], [
+    ent({ id: 'e1', wish: '', note: 'your-select:新小6 ／ your-option:冬期講習会' }),
+    ent({ id: 'e2', wish: 'セット受講', note: 'your-option:冬期講習会', appliedAt: '2026-12-01 09:00' }),
+  ]);
+  assert.equal(rows[0].grade, '新小６');
+  assert.equal(rows[0].level, 'elementary');
+  assert.equal(courseOf(rows[0]), '冬期講習会');
+  assert.equal(courseOf(rows[1]), 'セット受講');
+  const head = keiriCsv(rows).split('\r\n')[0];
+  assert.ok(head.includes('"REDネクスタ"') && head.includes('"兄弟"'));
+});
+
+// ---- 押してすぐ表示を変える -----------------------------------------------------
+
+test('保存を待たずに出す行は、サーバと同じ決まりで grow入力日・入力者を入れる', () => {
+  const row = buildKeiriRows([rec({})], [ent({ id: 'e1' })])[0];
+  const done = optimisticRow(row, { keiriStatus: '請求済み', keiriMemo: '', payMethod: row.payMethod, paidDate: '' }, '宮ケ中葉子', '2026-12-08');
+  assert.equal(done.keiriStatus, '請求済み');
+  assert.equal(done.growDate, '2026-12-08');
+  assert.equal(done.growBy, '宮ケ中葉子');
+  assert.equal(done.studentName, row.studentName);
+  const back = optimisticRow(done, { keiriStatus: '未請求', keiriMemo: '', payMethod: row.payMethod, paidDate: '' }, '宮ケ中葉子', '2026-12-08');
+  assert.equal(back.growDate, '');
+  assert.equal(back.growBy, '');
+});
+
+test('保存の結果は経理の項目だけを重ね、台帳の項目は残す', () => {
+  const row = buildKeiriRows([rec({})], [ent({ id: 'e1' })])[0];
+  const merged = mergeSavedEntry(row, { ...ent({ id: 'e1' }), keiriStatus: '請求不要', keiriMemo: '無料', updatedBy: '宮ケ中葉子', note: '書き換え' });
+  assert.equal(merged.keiriStatus, '請求不要');
+  assert.equal(merged.keiriMemo, '無料');
+  assert.equal(merged.updatedBy, '宮ケ中葉子');
+  assert.equal(merged.studentName, row.studentName);
+  assert.equal(merged.note, row.note); // 申込の内容は保存の応答で上書きしない
+});
+
+// ---- 最終受付（問合せ管理の一覧の並び） --------------------------------------------
+
+test('最終受付：HP フォームの再申込があれば、その日時が最終受付になる', () => {
+  const note = '[12/10 09:30 HPフォーム:冬期講習お申込] 希望コース:中2\n[11/20 10:00 山田] 話せた\n[9/18 14:05 HPフォーム:資料請求] 内容:案内希望';
+  const last = lastReceivedAt({ date: '2026-09-18', note }, '2026-12-11');
+  assert.equal(last, '2026-12-10 09:30');
+  assert.equal(isReapplied({ date: '2026-09-18', note }, last), true);
+});
+
+test('最終受付：フォームの記録が問い合わせ日と同じ日なら再申込ではない', () => {
+  const r = { date: '2026-12-10', note: '[12/10 09:30 HPフォーム:資料請求] 内容:案内希望' };
+  const last = lastReceivedAt(r, '2026-12-11');
+  assert.equal(last, '2026-12-10 09:30');
+  assert.equal(isReapplied(r, last), false);
+});
+
+test('最終受付：教室のメモ（[日付 名前]）は数えず、問い合わせ日のまま', () => {
+  const r = { date: '2026-10-01', note: '[12/09 15:00 田中] 不通' };
+  assert.equal(lastReceivedAt(r, '2026-12-11'), '2026-10-01');
+});
+
+test('最終受付：今日より先の月日は前の年の受付とみなす', () => {
+  const r = { date: '2026-12-01', note: '[12/20 10:00 HPフォーム:冬期講習お申込] 希望コース:A' };
+  // 2027-01-10 に見ると、12/20 は 2026-12-20
+  assert.equal(lastReceivedAt(r, '2027-01-10'), '2026-12-20 10:00');
+});
+
+test('最終受付：問い合わせ日が読めず記録も無ければ空', () => {
+  assert.equal(lastReceivedAt({ date: '5/21.6/29', note: '' }, '2026-12-11'), '');
+  assert.equal(isReapplied({ date: '5/21.6/29', note: '' }, ''), false);
+});
+
+test('最終受付：新しい順に並べると再申込の人が上に来る', () => {
+  const today = '2026-12-11';
+  const rows = [
+    { id: 'a', date: '2026-12-05', note: '' },
+    { id: 'b', date: '2026-09-01', note: '[12/10 18:00 HPフォーム:冬期講習お申込] 希望コース:中3' },
+    { id: 'c', date: '2026-11-30', note: '' },
+  ];
+  const order = rows.map((r) => ({ id: r.id, k: lastReceivedAt(r, today) })).sort((x, y) => y.k.localeCompare(x.k)).map((x) => x.id);
+  assert.deepEqual(order, ['b', 'a', 'c']);
 });

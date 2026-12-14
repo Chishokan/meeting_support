@@ -51,6 +51,16 @@ async function writeLocal(rows: InquiryEntry[]): Promise<void> {
 
 // ---- 公開 API ------------------------------------------------------------
 
+// Apps Script が申込履歴に対応していると一度わかったら、このサーバのインスタンスが生きているあいだ覚えておく。
+// 経理状況の保存のたびに台帳を読み直さずに済む（保存の往復を1回に減らすため）。
+// 対応版から古い版へ戻ることは無いので、true になったら戻さない。
+let entriesSupportedSeen = false;
+
+/** 申込履歴に対応した Apps Script だと、このインスタンスで確かめ済みか。 */
+export function entriesSupportedCached(): boolean {
+  return useLocal() || entriesSupportedSeen;
+}
+
 /** 台帳と申込履歴を1回の呼び出しで読む。 */
 export async function listWithEntries(): Promise<ListWithEntries> {
   if (useLocal()) {
@@ -62,6 +72,7 @@ export async function listWithEntries(): Promise<ListWithEntries> {
   if (!j.ok || !Array.isArray(j.items)) return { ok: false, reason: j.reason || 'upstream_error' };
   const items = (j.items as Record<string, unknown>[]).map(fromSheetRow).filter((r) => r.id);
   const supported = Array.isArray(j.entries);
+  if (supported) entriesSupportedSeen = true;
   const entries = supported ? (j.entries as Record<string, unknown>[]).map(entryFromSheetRow).filter((e) => e.id) : [];
   return { ok: true, items, entries, supported, fetchedAt: String(j.fetchedAt ?? nowJp()), backend: 'sheet' };
 }

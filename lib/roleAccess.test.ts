@@ -16,6 +16,7 @@ const STAFF_ONLY = [
   '/manual/meeting-dx-manual-v0.18.0.pdf',
   '/inquiry', '/inquiry-qa', '/yoko-qa', // 古い URL（ほかのアプリへ送るだけ）
   '/api/news', '/api/news/videos', // 総合メニューの「新着のお知らせ」は社員だけ
+  '/api/schedule', // ダッシュボードのカレンダーの、月間スケジュール一覧の予定は社員だけ
 ];
 
 test('社員と従来のログイン（ロール無し）は、どの画面・API も通す', () => {
@@ -29,7 +30,7 @@ test('社員と従来のログイン（ロール無し）は、どの画面・AP
   }
 });
 
-test('スタッフは会議DX・智翔館AI・イベント申込管理の画面と API を開ける', () => {
+test('スタッフは会議DX・智翔館AI・イベント申込管理の画面と API、ヘルプデスクの研修を開ける', () => {
   for (const p of [
     '/', '/dashboard', '/dept-minutes', '/numbers', '/chat', '/meeting-review', '/progress', '/progress/settings',
     '/task-report', '/task-coach', '/task-eval',
@@ -37,6 +38,7 @@ test('スタッフは会議DX・智翔館AI・イベント申込管理の画面�
     '/api/success', '/api/share-items', '/api/yoko-qa', '/api/zoom/meetings/start', '/api/zoom/minutes',
     '/ai', '/api/chishokan-ai', '/api/chishokan-ai/conversations', '/api/chishokan-ai/preshare',
     '/event', '/api/event', '/api/event/students',
+    '/helpdesk/training',
   ]) {
     assert.equal(roleCanOpenPath('teacher', p), true, p);
   }
@@ -47,6 +49,7 @@ test('スタッフでも、ログイン・ログアウトと別のログイン�
     '/login', '/api/login', '/api/logout', '/api/auth/login', '/api/auth/handoff',
     '/exam/abc123', '/api/exam/abc123', '/monpai-staff', '/monpai-staff/login', '/api/monpai-staff/records',
     '/sukima', '/api/sukima/slots', '/api/sukima/apply',
+    '/recruit-chat', '/recruit-chat/widget.js', '/api/recruit-chat',
   ]) {
     assert.equal(roleCanOpenPath('teacher', p), true, p);
   }
@@ -57,14 +60,14 @@ test('スタッフは、ほかのアプリの画面・API・マニュアルの�
 });
 
 test('前方一致は「/」の区切りまで見る（似た名前の別の URL を通さない）', () => {
-  for (const p of ['/events', '/aix', '/dashboard2', '/api/eventx', '/monpai-staffx', '/loginx', '/api/exams', '/sukimax', '/api/monpai/sukima']) {
+  for (const p of ['/events', '/aix', '/dashboard2', '/api/eventx', '/monpai-staffx', '/loginx', '/api/exams', '/sukimax', '/api/monpai/sukima', '/recruit-chatx', '/helpdesk/trainingx']) {
     assert.equal(roleCanOpenPath('teacher', p), false, p);
   }
 });
 
-test('総合メニューのカード：スタッフは3つだけ', () => {
-  for (const id of ['meeting', 'chishokan-ai', 'event']) assert.equal(roleCanUseApp('teacher', id), true, id);
-  for (const id of ['seiseki', 'inquiry-board', 'monpai', 'interview-red', 'interview-chutobu', 'aptitude', 'helpdesk', 'color-pay', 'color-hrm']) {
+test('総合メニューのカード：スタッフは4つだけ（ヘルプデスクは研修タブを開く）', () => {
+  for (const id of ['meeting', 'chishokan-ai', 'event', 'helpdesk']) assert.equal(roleCanUseApp('teacher', id), true, id);
+  for (const id of ['seiseki', 'inquiry-board', 'monpai', 'interview-red', 'interview-chutobu', 'aptitude', 'color-pay', 'color-hrm']) {
     assert.equal(roleCanUseApp('teacher', id), false, id);
   }
 });

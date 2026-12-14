@@ -4,6 +4,7 @@
 // 見た目は社員のログイン画面（app/login）と同じ。
 
 import { useState } from 'react';
+import { isGuestAffiliation } from '@/lib/monpai/model';
 
 export default function MonpaiStaffLogin({ groups, unavailable }: {
   groups: { affiliation: string; names: string[] }[];
@@ -56,7 +57,7 @@ export default function MonpaiStaffLogin({ groups, unavailable }: {
         <label>所属</label>
         <select value={affiliation} onChange={(e) => onAffiliation(e.target.value)}>
           {groups.map((g) => (
-            <option key={g.affiliation} value={g.affiliation}>{g.affiliation}</option>
+            <option key={g.affiliation} value={g.affiliation}>{g.affiliation}{isGuestAffiliation(g.affiliation) ? '（ゲスト：報告のみ）' : ''}</option>
           ))}
         </select>
 

@@ -1,7 +1,6 @@
-// ダッシュボードの「実施期間中の要項」の計算（画面は components/YokoSchedule.tsx）。
-// 表示は2つから選ぶ（使いながら見比べるため。2026-12-03 職員の指示）。
-//   カレンダー … 月のカレンダー。マスに講座名と時間、日付を押すとその日の講座の中身（料金を含む）
-//   予定リスト … 今日から先の講座を日付順に。講座名で探せて、部門で絞れる。金額をすべて出す
+// ダッシュボードのカレンダーの計算（画面は components/ScheduleCalendar.tsx・YokoMonth.tsx）。
+// 月のカレンダーに、要項の講座（料金つき）と、月間スケジュール一覧（lib/scheduleSheet.ts）の予定を重ねて出す。
+// 予定リストの表示は、使い比べたうえでやめた（2026-12-10 職員の指示。カレンダーだけを残す）。
 //
 // ★画面・API・テストのどこからでも読めるよう、ここには import を置かない（型と計算だけ）。
 //   要項の読み取り（lib/yokoCards.ts）は、講座の日程の期間を scheduleSpans で作る。
@@ -192,7 +191,7 @@ export function timeOn(raw: string, spans: Span[], date: string): string {
 }
 
 /** 並べ替え用：時間の始まり（分）。時間が無いものは後ろ。 */
-function startMinutes(time: string): number {
+export function startMinutes(time: string): number {
   const m = /^(\d{1,2}):(\d{2})/.exec(time);
   return m ? Number(m[1]) * 60 + Number(m[2]) : 24 * 60;
 }
@@ -297,82 +296,39 @@ export function monthWeeks(month: string): string[][] {
   return weeks;
 }
 
-/** 進められる月の範囲：今月から、いちばん遅い講座の月まで（MAX_MONTHS か月まで）。 */
-export function monthRange(cards: CalCardInput[], today: string, cap = MAX_MONTHS): { first: string; last: string } {
-  const first = monthOf(today);
+/** 前の月へ戻れる上限（今月から何か月前まで）。 */
+export const MAX_MONTHS_BACK = 6;
+
+/**
+ * 進められる月の範囲：要項の講座とスケジュール表の予定のある月（extraDays＝スケジュール表の予定の日付）。
+ * 今月は必ず入れる。前は MAX_MONTHS_BACK か月前まで、先は今月を含めて MAX_MONTHS か月まで。
+ */
+export function monthRange(
+  cards: CalCardInput[],
+  today: string,
+  extraDays: string[] = [],
+  cap = MAX_MONTHS,
+): { first: string; last: string } {
+  const now = monthOf(today);
+  let firstDay = today;
   let lastDay = today;
   for (const c of cards) for (const it of itemsOf(c)) for (const s of itemSpans(it)) if (s.end > lastDay) lastDay = s.end;
+  for (const d of extraDays) {
+    if (d < firstDay) firstDay = d;
+    if (d > lastDay) lastDay = d;
+  }
+  let first = monthOf(firstDay);
   let last = monthOf(lastDay);
-  const maxLast = addMonths(first, cap - 1);
+  const minFirst = addMonths(now, -MAX_MONTHS_BACK);
+  const maxLast = addMonths(now, cap - 1);
+  if (first < minFirst) first = minFirst;
   if (last > maxLast) last = maxLast;
   return { first, last };
 }
 
-// ---- 予定リスト ---------------------------------------------------------------
-
-export type AgendaRow<C extends CalCardInput = CalCardInput> = {
-  key: string;
-  card: C;
-  item: Item<C>;
-  start: string; // この回のはじめの日（今日より前から続いている回は、今日）
-  date: string; // 「12/5（土）」「12/26〜12/29」
-  ongoing: boolean; // 今日より前から続いている
-  time: string; // この回のはじめの日の時間
-};
-
-export type AgendaWeek<C extends CalCardInput = CalCardInput> = {
-  label: string; // 「今週」「来週」「2週間後」
-  range: string; // 「12/7〜12/13」
-  rows: AgendaRow<C>[];
-};
-
-/**
- * 予定リスト：今日以降に日程のある回を1行ずつ、週ごとにまとめる。
- * 「12/26〜12/29」のように続いた日は1行。部門（dept）と講座名・要項名の言葉（q）で絞れる。
- */
-export function agendaWeeks<C extends CalCardInput>(
-  cards: C[],
-  today: string,
-  opts: { dept?: string; q?: string } = {},
-): AgendaWeek<C>[] {
-  const q = (opts.q ?? '').trim();
-  const rows: AgendaRow<C>[] = [];
-  for (const card of cards) {
-    if (opts.dept && (card.dept || 'その他') !== opts.dept) continue;
-    for (const item of itemsOf(card)) {
-      if (q && !`${item.name} ${card.title}`.includes(q)) continue;
-      const spans = itemSpans(item);
-      spans.forEach((s, i) => {
-        if (s.end < today) return;
-        const start = s.start < today ? today : s.start;
-        rows.push({
-          key: `${card.file}|${item.name}|${i}`,
-          card,
-          item,
-          start,
-          date: s.start === s.end ? mdw(s.start) : `${dayLabel(s.start).md}〜${dayLabel(s.end).md}`,
-          ongoing: s.start < today,
-          time: timeOn(item.time ?? '', spans, start),
-        });
-      });
-    }
-  }
-  rows.sort((a, b) => a.start.localeCompare(b.start) || startMinutes(a.time) - startMinutes(b.time));
-
-  const thisWeek = weekStartOf(today);
-  const weeks: AgendaWeek<C>[] = [];
-  for (const r of rows) {
-    const w = weekStartOf(r.start);
-    const k = Math.round(dayDiff(thisWeek, w) / 7);
-    const label = k === 0 ? '今週' : k === 1 ? '来週' : `${k}週間後`;
-    let g = weeks[weeks.length - 1];
-    if (!g || g.label !== label) {
-      g = { label, range: `${dayLabel(w).md}〜${dayLabel(addDays(w, 6)).md}`, rows: [] };
-      weeks.push(g);
-    }
-    g.rows.push(r);
-  }
-  return weeks;
+/** 要項の講座を、スケジュール表の「区分」に当てる（カレンダーの「内容」の絞り込みに使う）。模試・テストのほかは講習。 */
+export function yokoKindOf(name: string): string {
+  return /模試|テスト|実判|判定/.test(name) ? '模試・テスト' : '講習';
 }
 
 /** 部門の一覧（要項に書かれている順。部門の書かれていない要項は「その他」）。 */

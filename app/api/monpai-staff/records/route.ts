@@ -2,7 +2,7 @@
 // 社員用の /api/monpai/records と違い、他の人の記録は返さず、計画（日付・学校・部数など）は変えられない。
 //   GET ?months=2026-10,2026-11 … その月の自分の担当の記録
 //   PUT { id, month, done, memo, reason, cancel } … 実績の報告（配った部数・反応・中止）
-import { isMine, todayJst, validateRecord } from '@/lib/monpai/model';
+import { guestMonths, isMine, todayJst, validateRecord } from '@/lib/monpai/model';
 import { listRecords, saveRecord } from '@/lib/monpai/store';
 import { currentStaff } from '@/lib/monpai/staffSession';
 
@@ -17,8 +17,14 @@ const MONTH = /^\d{4}-\d{2}$/;
 export async function GET(req: Request) {
   const me = await currentStaff();
   if (!me) return Response.json({ ok: false, reason: 'unauthorized', items: [] }, { status: 401 });
-  const months = (new URL(req.url).searchParams.get('months') ?? '').split(',').filter((m) => MONTH.test(m)).slice(0, 3);
+  let months = (new URL(req.url).searchParams.get('months') ?? '').split(',').filter((m) => MONTH.test(m)).slice(0, 3);
   if (!months.length) return Response.json({ ok: false, reason: 'bad_month', items: [] }, { status: 400 });
+  // スキマバイト（ゲスト）は報告の画面が読む月（先月〜来月）だけ。月間の計画（ほかの月）は返さない
+  if (me.guest) {
+    const allowed = new Set(guestMonths(todayJst()));
+    months = months.filter((m) => allowed.has(m));
+    if (!months.length) return Response.json({ ok: false, reason: 'forbidden', items: [] }, { status: 403 });
+  }
   const r = await listRecords(months);
   if (!r.ok) return Response.json({ ok: false, reason: r.reason, items: [] }, { status: statusOf(r.reason) });
   return Response.json({ ok: true, items: r.items.filter((x) => isMine(x, me.name)) });
@@ -31,6 +37,8 @@ export async function PUT(req: Request) {
   const id = String(b.id ?? '').trim();
   const month = String(b.month ?? '');
   if (!id || !MONTH.test(month)) return Response.json({ ok: false, reason: 'bad_request' }, { status: 400 });
+  // スキマバイト（ゲスト）は報告の画面が出す月（先月〜来月）の門配だけ報告できる
+  if (me.guest && !guestMonths(todayJst()).includes(month)) return Response.json({ ok: false, reason: 'forbidden' }, { status: 403 });
 
   // 保存されている記録をもとにする（画面から来た計画の値は使わない）
   const list = await listRecords([month]);

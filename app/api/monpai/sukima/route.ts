@@ -8,7 +8,7 @@
 //     reopen   { entryId } … 見送り・取消を応募に戻す
 //     close / open { recordId } … この門配の募集を締め切る／再開する
 import { getSession } from '@/lib/core/auth';
-import { canEditMaster, todayJst, validateRecord, type MonpaiRecord } from '@/lib/monpai/model';
+import { SUKIMA_AFFILIATION, canEditMaster, todayJst, validateRecord, type MonpaiRecord } from '@/lib/monpai/model';
 import { listRecords, listStaff, saveRecord, saveStaff } from '@/lib/monpai/store';
 import { addDays, addToStaff, monthsBetween, normName, removeFromStaff } from '@/lib/monpai/sukima';
 import {
@@ -19,8 +19,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-/** 名簿に入れるときの所属。スタッフ用画面のログインで「スキマバイト」→名前 と選ぶ */
-const ROSTER_AFFILIATION = 'スキマバイト';
+/** 名簿に入れるときの所属。スタッフ用画面のログインで「スキマバイト」→名前 と選ぶ（この所属はゲスト＝報告だけ） */
+const ROSTER_AFFILIATION = SUKIMA_AFFILIATION;
 
 function gate() {
   const s = getSession();

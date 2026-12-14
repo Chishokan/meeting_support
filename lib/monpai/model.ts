@@ -440,6 +440,23 @@ export function summarizeMonth(
 // 社員は職員マスタ（lib/core/staff.ts）でログインする。門配スタッフは別の名簿で、別のログインにする
 // （会議DXなど他のアプリには入れない）。名簿の編集は学校マスタと同じく MASTER_EDIT_DEPTS だけ。
 
+/**
+ * スキマバイト（採用LINEから単発で応募した人）の所属。門配管理の「スキマ応募」で［担当にする］と、この所属で名簿に入る。
+ * この所属の人はゲスト：門配報告の「報告」だけを使える（月間の計画は見られない。画面と API の両方で止める）。
+ */
+export const SUKIMA_AFFILIATION = 'スキマバイト';
+
+/** ゲスト（報告だけ）の所属か。 */
+export function isGuestAffiliation(affiliation: string): boolean {
+  return affiliation === SUKIMA_AFFILIATION;
+}
+
+/** ゲストが読める月：先月（報告漏れ）〜来月。報告の画面が読む範囲と同じ。 */
+export function guestMonths(todayIso: string): string[] {
+  const cur = todayIso.slice(0, 7);
+  return [shiftMonth(cur, -1), cur, shiftMonth(cur, 1)];
+}
+
 export type MonpaiStaff = {
   affiliation: string; // 所属
   name: string;

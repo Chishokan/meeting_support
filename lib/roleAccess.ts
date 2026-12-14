@@ -16,14 +16,14 @@
 import type { HubRole } from './core/auth';
 
 /** スタッフに開いているアプリの id（lib/portalApps.ts の id と同じ）。 */
-export type RoleAppId = 'meeting' | 'chishokan-ai' | 'event';
+export type RoleAppId = 'meeting' | 'chishokan-ai' | 'event' | 'helpdesk';
 
 /** 全アプリを開くロール（社員）。ロールの無い人（従来のログイン）も全アプリ。 */
 const FULL_ROLES: readonly HubRole[] = ['admin', 'staff', 'employee'];
 
 /** 社員でないロールに開くアプリ。ここにも FULL_ROLES にも無いロールには、どのアプリも開かない。 */
 export const ROLE_APPS: Partial<Record<HubRole, readonly RoleAppId[]>> = {
-  teacher: ['meeting', 'chishokan-ai', 'event'],
+  teacher: ['meeting', 'chishokan-ai', 'event', 'helpdesk'],
 };
 
 /** アプリの画面と、その画面が呼ぶ API の URL（前方一致。「/」の区切りまで見る）。 */
@@ -60,6 +60,10 @@ export const APP_PATHS: Record<RoleAppId, readonly string[]> = {
   'chishokan-ai': ['/ai', '/api/chishokan-ai'],
   // イベント申込管理（app/(event)/）
   event: ['/event', '/api/event'],
+  // ヘルプデスク（app/(helpdesk)/）は「研修」タブだけ（v1.56.0）。研修動画・資料は YouTube と Google ドキュメントなどへのリンクで、API は呼ばない。
+  // マニュアル（/helpdesk/manual と public/manual/ のファイル）と、ご意見・不具合の報告（/helpdesk/feedback・/api/inquiry。
+  // 全員の報告の一覧が見える）は社員だけ。スタッフの画面切り替え・メニューのカードも研修だけにしている（layout.tsx・lib/portalApps.ts）。
+  helpdesk: ['/helpdesk/training'],
 };
 
 /**
@@ -67,6 +71,7 @@ export const APP_PATHS: Record<RoleAppId, readonly string[]> = {
  *   ・ログイン・ログアウト（スタッフがログインしたままの端末で、社員がログインし直せるように）
  *   ・智翔館アプリのログインを使わない画面（適性検査の受検＝受検URLのトークン、門配スタッフ＝別のログイン、
  *     スキマバイトの応募＝採用LINEの中で開く画面。LINE のアカウントで確かめる）
+ *   ・採用チャット（採用サイトに載せる「AIに質問」の窓・そのお試しページ・受け口の API。ログインを使わない）
  */
 export const OPEN_PATHS: readonly string[] = [
   '/login',
@@ -80,6 +85,8 @@ export const OPEN_PATHS: readonly string[] = [
   '/api/monpai-staff',
   '/sukima',
   '/api/sukima',
+  '/recruit-chat',
+  '/api/recruit-chat',
 ];
 
 /** path が prefix と同じか、その下か（/monpai が /monpai-staff に、/event が /events に当たらないように）。 */
