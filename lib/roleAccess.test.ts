@@ -38,7 +38,7 @@ test('スタッフは会議DX・智翔館AI・イベント申込管理の画面�
     '/api/success', '/api/share-items', '/api/yoko-qa', '/api/zoom/meetings/start', '/api/zoom/minutes',
     '/ai', '/api/chishokan-ai', '/api/chishokan-ai/conversations', '/api/chishokan-ai/preshare',
     '/event', '/api/event', '/api/event/students',
-    '/helpdesk/training',
+    '/helpdesk/training', '/api/training', '/api/training/reflection',
   ]) {
     assert.equal(roleCanOpenPath('teacher', p), true, p);
   }

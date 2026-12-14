@@ -7,20 +7,26 @@
 //   ・Color の YELLOW共通「テスト」は試しの登録なので写していない
 // 動画はすべて YouTube（智翔館tube の限定公開など）。ID（11文字）だけを持ち、URL は youtubeWatchUrl / youtubeEmbedUrl で作る。
 // ★研修を足すときは、course（下の TRAINING_COURSES のどれか）と、その中の通し番号 no を付ける。
-//   受講チェック（Color の研修項目・受講記録の移行）はまだ。今は見るだけ。
+// 受講チェック（v1.57.0）：動画はこの画面で8割以上再生、資料は［資料を開く］を押す、動画も資料も無い研修は［確認しました］で済みになる。
+//   研修の中の項目をすべて済ませると、その研修にチェックが付く。記録は Supabase（supabase/migrations/0011_training.sql）。
+//   CB研のすべてにチェックが付くと、リフレクションを出せる（項目は下の REFLECTION_FIELDS）。
+//   Color の研修項目・受講記録（training_progress）の移行はまだ。
 
 // ★テスト（node の型除去）から読むので、ほかの lib は import しない。検索のそろえ方は manualSearch.ts。
 
+// reflection：すべての研修にチェックが付いたら、リフレクション（振り返り）を出せる研修か。
 export const TRAINING_COURSES = [
   {
     id: 'cb',
     label: '智翔館ベーシック研修（CB研）',
     desc: '新しく仲間になった全員が受講するスタートアップ研修（研修項目：GREEN 共通）。おはよう勉強会講師は No.1〜7',
+    reflection: true,
   },
   {
     id: 'blue',
     label: '総会・方針共有',
     desc: 'BLUE 共通「総会参加 または 経営計画発表会参加」の動画',
+    reflection: false,
   },
 ] as const;
 
@@ -279,4 +285,186 @@ export function trainingSearchText(l: TrainingLesson, courseLabel: string): stri
     l.videos.length > 0 ? '動画 ビデオ 再生' : '',
     l.docs.length > 0 ? '資料' : '',
   ].join(' ');
+}
+
+// ============================================================
+// 受講チェック（画面・API・テストで共通に使う決まり）
+// ============================================================
+
+/** 動画は、長さのこの割合以上の秒を再生したら済み（飛ばした所は数えない）。 */
+export const VIDEO_DONE_RATIO = 0.8;
+/** 動画の長さの上限（これより長い値は受け付けない）。 */
+export const VIDEO_MAX_SECONDS = 6 * 60 * 60;
+
+export type TrainingItemDone = { done: boolean; watched?: number; duration?: number };
+/** 受講の記録。キーは progressKey（研修の id と項目）。 */
+export type TrainingProgressMap = Record<string, TrainingItemDone>;
+
+export const progressKey = (lessonId: string, item: string): string => `${lessonId}|${item}`;
+
+export function findLesson(id: string): TrainingLesson | undefined {
+  return TRAINING_LESSONS.find((l) => l.id === id);
+}
+
+/** 研修を済ませるのに要る項目。動画1本ずつ（v:動画ID）、資料1つずつ（d:番号）。どちらも無い研修は「確認しました」（confirm）。 */
+export function lessonItems(l: TrainingLesson): string[] {
+  const items = [...l.videos.map((v) => `v:${v.youtubeId}`), ...l.docs.map((_, i) => `d:${i}`)];
+  return items.length > 0 ? items : ['confirm'];
+}
+
+export function isLessonItem(l: TrainingLesson, item: string): boolean {
+  return lessonItems(l).includes(item);
+}
+
+export function lessonDone(l: TrainingLesson, p: TrainingProgressMap): boolean {
+  return lessonItems(l).every((item) => p[progressKey(l.id, item)]?.done === true);
+}
+
+export function courseProgress(courseId: TrainingCourseId, p: TrainingProgressMap): { done: number; total: number; left: TrainingLesson[] } {
+  const lessons = TRAINING_LESSONS.filter((l) => l.course === courseId);
+  const left = lessons.filter((l) => !lessonDone(l, p));
+  return { done: lessons.length - left.length, total: lessons.length, left };
+}
+
+/** 「1:22」「39:14」「1:02:03」→ 秒。読めなければ null。 */
+export function durationToSeconds(text: string | undefined): number | null {
+  const m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec((text ?? '').trim());
+  if (!m) return null;
+  return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/**
+ * 済みの判定に使う動画の長さ（秒）。lib の長さ（Color の値）があればそれを使い、無いときだけ画面（YouTube の再生器）が伝えた長さを使う。
+ * 画面の値だけに頼ると、短い長さを送れば済みにできてしまうため。
+ */
+export function videoDuration(v: TrainingVideo, reported: number): number {
+  const known = durationToSeconds(v.duration);
+  if (known && known > 0) return known;
+  const r = Math.floor(Number(reported));
+  return Number.isFinite(r) && r > 0 && r <= VIDEO_MAX_SECONDS ? r : 0;
+}
+
+export function videoDone(watched: number, duration: number): boolean {
+  return duration > 0 && watched >= Math.ceil(duration * VIDEO_DONE_RATIO);
+}
+
+/** 再生した秒を合わせる（重なりを除き、0〜長さの範囲の整数だけ、小さい順）。 */
+export function mergeSeconds(a: readonly number[], b: readonly unknown[], duration: number): number[] {
+  const max = duration > 0 ? duration : VIDEO_MAX_SECONDS;
+  const set = new Set<number>();
+  for (const n of [...a, ...b]) {
+    if (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max) set.add(n);
+  }
+  return [...set].sort((x, y) => x - y);
+}
+
+// ============================================================
+// リフレクション（LINE WORKS の掲示板「研修リフレクションレポート」のテンプレートと同じ項目）
+// ============================================================
+
+export const REFLECTION_FIELDS = [
+  { key: 'summary', label: '研修内容（概要）', hint: '例：生徒対応・基本運営をインプットし、1人で運営できるようになる' },
+  { key: 'learnings', label: '気づき、学び、アイデア、仲間に伝えたい情報', hint: '' },
+  { key: 'actions', label: '行動、実行すること、やってみたいこと', hint: '' },
+] as const;
+
+export type ReflectionFieldKey = (typeof REFLECTION_FIELDS)[number]['key'];
+export const REFLECTION_MAX = 2000;
+
+export type ReflectionInput = { trainingDate: string } & Record<ReflectionFieldKey, string>;
+
+export type Reflection = ReflectionInput & {
+  courseId: TrainingCourseId;
+  trainingName: string;
+  submittedAt: string;
+  updatedAt: string;
+};
+
+/** YYYY-MM-DD の日付として正しいか（2020年〜明日まで）。 */
+export function isReflectionDate(v: string, now: Date = new Date()): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return false;
+  return d.getTime() >= Date.UTC(2020, 0, 1) && d.getTime() <= now.getTime() + 2 * 86400000;
+}
+
+export function validateReflection(body: unknown): { ok: true; value: ReflectionInput } | { ok: false; error: string } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const trainingDate = String(b.trainingDate ?? '').trim();
+  if (!isReflectionDate(trainingDate)) return { ok: false, error: '研修日を正しく入れてください。' };
+  const value = { trainingDate } as ReflectionInput;
+  for (const f of REFLECTION_FIELDS) {
+    const text = String(b[f.key] ?? '').replace(/\r\n?/g, '\n').trim();
+    if (!text) return { ok: false, error: `「${f.label}」を書いてください。` };
+    if (text.length > REFLECTION_MAX) return { ok: false, error: `「${f.label}」は${REFLECTION_MAX}字までです。` };
+    value[f.key] = text;
+  }
+  return { ok: true, value };
+}
+
+// ============================================================
+// 受講状況の一覧（管理者向け）
+// ============================================================
+
+export type ProgressRow = { email: string; userName: string; campus: string; lessonId: string; item: string; done: boolean; updatedAt: string };
+
+export type TrainingUserSummary = {
+  email: string;
+  name: string;
+  campus: string;
+  courses: Record<TrainingCourseId, { done: number; total: number }>;
+  lastAt: string; // いちばん新しい記録
+  reflections: Reflection[];
+};
+
+/** 受講の記録とリフレクションを、人ごとにまとめる（最近の人が上）。 */
+export function summarizeUsers(rows: readonly ProgressRow[], reflections: readonly (Reflection & { email: string; userName: string; campus: string })[]): TrainingUserSummary[] {
+  const byEmail = new Map<string, { name: string; campus: string; lastAt: string; p: TrainingProgressMap; refl: Reflection[] }>();
+  const get = (email: string) => {
+    let u = byEmail.get(email);
+    if (!u) byEmail.set(email, (u = { name: '', campus: '', lastAt: '', p: {}, refl: [] }));
+    return u;
+  };
+  const touch = (u: { name: string; campus: string; lastAt: string }, name: string, campus: string, at: string) => {
+    if (at >= u.lastAt) {
+      u.lastAt = at;
+      if (name) u.name = name;
+      if (campus) u.campus = campus;
+    }
+  };
+  for (const r of rows) {
+    const u = get(r.email);
+    if (r.done) u.p[progressKey(r.lessonId, r.item)] = { done: true };
+    touch(u, r.userName, r.campus, r.updatedAt);
+  }
+  for (const r of reflections) {
+    const u = get(r.email);
+    const { email: _e, userName, campus, ...rest } = r;
+    u.refl.push(rest);
+    touch(u, userName, campus, r.updatedAt);
+  }
+  return [...byEmail.entries()]
+    .map(([email, u]) => ({
+      email,
+      name: u.name || email,
+      campus: u.campus,
+      courses: Object.fromEntries(
+        TRAINING_COURSES.map((c) => {
+          const cp = courseProgress(c.id, u.p);
+          return [c.id, { done: cp.done, total: cp.total }];
+        }),
+      ) as TrainingUserSummary['courses'],
+      lastAt: u.lastAt,
+      reflections: u.refl,
+    }))
+    .sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0));
+}
+
+/**
+ * 受講状況の一覧（全員の進み具合とリフレクション）を見られる人：管理部門と、ロールが管理者の人。
+ * スタッフ（講師・アルバイト）は見られない。adminCampus は lib/core/staff.ts の ADMIN_CAMPUS を渡す。
+ */
+export function canViewTrainingStatus(who: { campus: string; role?: string } | null | undefined, adminCampus: string): boolean {
+  if (!who || who.role === 'teacher') return false;
+  return who.campus === adminCampus || who.role === 'admin';
 }

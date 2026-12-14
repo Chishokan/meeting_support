@@ -2568,6 +2568,80 @@ a.portal-card:hover { border-color: var(--navy); box-shadow: 0 2px 10px rgba(31,
   .tr-item { scroll-margin-top: 100px; }
 }
 
+/* 受講チェック・受講状況・リフレクション（v1.57.0） */
+.tr-panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; display: grid; gap: 10px; }
+.tr-panel-muted { color: #8a94a0; font-size: 13px; }
+.tr-panel-warn { color: #8a4b0f; background: #fdf6ec; border-color: #f3dcc0; font-size: 13px; line-height: 1.7; }
+.tr-panel-head { margin: 0; font-size: 13px; font-weight: 800; color: var(--navy); }
+.tr-panel-rows { display: grid; gap: 8px; }
+.tr-panel-row { display: grid; grid-template-columns: minmax(150px, 220px) minmax(80px, 1fr) auto; align-items: center; gap: 6px 12px; }
+.tr-panel-name { font-size: 13px; font-weight: 700; color: #333; text-decoration: none; }
+.tr-panel-name:hover { color: var(--navy); }
+.tr-panel-count { font-size: 13px; font-weight: 700; color: #556; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tr-panel-count.done { color: #1d7a46; }
+.tr-panel-refl { grid-column: 1 / -1; font-size: 12.5px; font-weight: 700; color: #8a94a0; text-decoration: none; }
+.tr-panel-refl.ready { color: #8a4b0f; }
+.tr-panel-refl.done { color: #1d7a46; }
+.tr-panel-note { margin: 0; font-size: 12px; color: #8a94a0; }
+.tr-bar { height: 8px; border-radius: 999px; background: #eef2f6; overflow: hidden; }
+.tr-bar > span { display: block; height: 100%; background: var(--navy); border-radius: 999px; transition: width .3s; }
+.tr-bar-thin { height: 5px; max-width: 720px; }
+.tr-bar-thin > span { background: #d98a2b; }
+.tr-state { margin-left: auto; flex: none; font-size: 11.5px; font-weight: 700; color: #8a94a0; background: #f2f5f9; border-radius: 999px; padding: 2px 10px; }
+.tr-state.doing { color: #8a4b0f; background: #fdf0e1; }
+.tr-state.done { color: #1d7a46; background: #e5f5ec; }
+.tr-item-done { border-color: #bfe3cd; }
+.tr-toc-done { color: #1d7a46; }
+.tr-toc-done .tr-toc-no { color: #1d7a46; }
+.tr-watch { font-size: 12.5px; font-weight: 700; color: #8a4b0f; }
+.tr-watch.done { color: #1d7a46; }
+.tr-doc.opened { border-color: #bfe3cd; background: #f3fbf6; }
+.tr-confirm {
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--navy); background: #fff;
+  border: 1px solid #cdd8e3; border-radius: 8px; padding: 7px 14px; cursor: pointer;
+}
+.tr-confirm:hover:not(:disabled) { background: #f2f5f9; }
+.tr-confirm:disabled { color: #1d7a46; border-color: #bfe3cd; background: #f3fbf6; cursor: default; }
+.tr-refl { margin-top: 16px; background: #fff; border: 1px dashed #cdd8e3; border-radius: 12px; padding: 18px 20px; display: grid; gap: 10px; scroll-margin-top: 72px; }
+.tr-refl.open { border-style: solid; border-color: var(--navy); }
+.tr-refl h3 { margin: 0; font-size: 15px; color: var(--navy); }
+.tr-refl-lock { margin: 0; font-size: 13px; line-height: 1.8; color: #667; }
+.tr-refl-lock a { color: var(--navy); font-weight: 700; }
+.tr-refl-ready { margin: 0; font-size: 13px; font-weight: 700; color: #1d7a46; }
+.tr-refl-form { display: grid; gap: 12px; }
+.tr-refl-form label { display: grid; gap: 4px; }
+.tr-refl-form label > span { font-size: 13px; font-weight: 700; color: #333; }
+.tr-refl-form input, .tr-refl-form textarea {
+  font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff;
+}
+.tr-refl-form input[readonly] { background: #f5f7fa; color: #556; }
+.tr-refl-form textarea { resize: vertical; line-height: 1.7; }
+.tr-refl-form input:focus, .tr-refl-form textarea:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(31, 78, 120, .12); }
+.tr-refl-actions { display: flex; gap: 10px; align-items: center; }
+.tr-refl-actions .manual-download { cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; }
+.tr-refl-actions .manual-download:disabled { opacity: .6; cursor: default; }
+.tr-refl-view { margin: 0; display: grid; gap: 8px; }
+.tr-refl-view dl { margin: 0; display: grid; gap: 8px; }
+.tr-refl-view > .tr-confirm { justify-self: start; }
+.tr-refl-view dt { font-size: 12px; font-weight: 700; color: #8a94a0; }
+.tr-refl-view dd { margin: 2px 0 0; font-size: 14px; line-height: 1.8; color: #333; white-space: pre-wrap; }
+.tr-refl-meta { margin: 0; font-size: 12.5px; font-weight: 700; color: #1d7a46; }
+.tr-refl-msg { margin: 0; font-size: 13px; font-weight: 700; }
+.tr-refl-msg.ok { color: #1d7a46; }
+.tr-refl-msg.ng { color: #b3261e; }
+.tr-status-sum { margin: 0; font-size: 13.5px; color: #333; }
+.tr-status-sum b { font-size: 16px; color: var(--navy); }
+.tr-status-item { gap: 12px; }
+.tr-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.tr-status-who { display: grid; min-width: 160px; }
+.tr-status-prog { display: flex; align-items: center; gap: 8px; flex: 1 1 180px; max-width: 280px; }
+.tr-status-prog .tr-bar { flex: 1; }
+.tr-status-row .tr-state { margin-left: 0; }
+@media (max-width: 600px) {
+  .tr-panel-row { grid-template-columns: 1fr auto; }
+  .tr-panel-row .tr-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+
 /* 今のバージョン表示（package.json の version。docs/release.md） */
 .app-version { font-size: 10.5px; color: #a0a8b2; margin-top: 8px; }
 .portal-version { margin: 32px 0 0; font-size: 11.5px; color: #a0a8b2; text-align: center; }
