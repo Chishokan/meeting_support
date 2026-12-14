@@ -60,10 +60,11 @@ export const APP_PATHS: Record<RoleAppId, readonly string[]> = {
   'chishokan-ai': ['/ai', '/api/chishokan-ai'],
   // イベント申込管理（app/(event)/）
   event: ['/event', '/api/event'],
-  // ヘルプデスク（app/(helpdesk)/）は「研修」タブだけ（v1.56.0）。研修動画・資料は YouTube と Google ドキュメントなどへのリンクで、API は呼ばない。
+  // ヘルプデスク（app/(helpdesk)/）は「研修」タブだけ（v1.56.0）と、その受講チェックの API（v1.57.0。/api/training）。
+  //   受講状況（/helpdesk/training/status・/api/training/admin）も URL の上では開くが、画面と API が管理部門・管理者だけに絞る。
   // マニュアル（/helpdesk/manual と public/manual/ のファイル）と、ご意見・不具合の報告（/helpdesk/feedback・/api/inquiry。
   // 全員の報告の一覧が見える）は社員だけ。スタッフの画面切り替え・メニューのカードも研修だけにしている（layout.tsx・lib/portalApps.ts）。
-  helpdesk: ['/helpdesk/training'],
+  helpdesk: ['/helpdesk/training', '/api/training'],
 };
 
 /**
