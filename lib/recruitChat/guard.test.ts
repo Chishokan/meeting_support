@@ -161,3 +161,11 @@ test('キャラクター：指示に名前と人柄が入り、窓（widget.js�
   assert.ok(widget.includes('<span>AIに質問</span>'), 'ボタンの言葉は人事ブログで紹介した「AIに質問」のまま');
   assert.ok(widget.includes('class="badge">AI<'), '窓の名前の横に「AI」の印を出す');
 });
+
+test('回答資料：アルバイトのマイカー通勤の上限は、雇用契約書と同じ月4,000円', () => {
+  // 2026-12-16 人事の決定：パートの通勤手当は雇用契約書のとおり（車は上限4,000円）。ハローワークの求人も月額4,000円
+  const src = readFileSync(path.join(process.cwd(), 'lib', 'recruitChat', 'answerSource.md'), 'utf8');
+  const caps = [...src.matchAll(/マイカー通勤は月([\d,]+)円まで/g)].map((m) => m[1]);
+  assert.ok(caps.length > 0, 'マイカー通勤の上限の行がある');
+  for (const c of caps) assert.equal(c, '4,000');
+});
