@@ -30,6 +30,32 @@
   var MAX_CHARS = 400;
   var MAX_TURNS = 10;
 
+  // ---- キャラクター（名前・絵・最初のあいさつ） ----
+  // 名前は lib/recruitChat/prompt.ts の CHARACTER.name と同じにする（AIの話し方はそちらで決める）。
+  // 絵は智翔館のマークの鳥から作った小鳥「ショウ」（元の絵：project-files の recruit-chatbot/character/sho.svg）。
+  var CHARACTER = {
+    name: 'ショウ',
+    avatar:
+      '<svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">' +
+      '<path d="M57 30 C 56 16, 68 5, 88 7 C 76 11, 68 19, 66 31 Z" fill="#005D97"/>' +
+      '<path d="M45 104 l-4 9 M45 104 l0 10 M45 104 l4 9 M75 104 l-4 9 M75 104 l0 10 M75 104 l4 9" stroke="#E0A800" stroke-width="3.2" stroke-linecap="round"/>' +
+      '<path d="M24 70 C 12 72, 5 82, 7 96 C 15 95, 22 89, 26 80 Z" fill="#004A78"/><path d="M22 78 C 14 80, 10 86, 10 92" fill="none" stroke="#005D97" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M95 62 C 98 50, 104 40, 114 33 C 117 45, 112 58, 100 70 Z" fill="#004A78"/><path d="M100 58 C 103 50, 107 44, 111 40" fill="none" stroke="#005D97" stroke-width="2" stroke-linecap="round"/>' +
+      '<ellipse cx="60" cy="68" rx="42" ry="40" fill="#005D97"/>' +
+      '<path d="M29 76 C 29 59, 43 51, 60 51 C 77 51, 91 59, 91 76 C 91 94, 77 105, 60 105 C 43 105, 29 94, 29 76 Z" fill="#FFFFFF"/>' +
+      '<ellipse cx="47" cy="70" rx="5" ry="6.4" fill="#0E2C44"/>' +
+      '<ellipse cx="73" cy="70" rx="5" ry="6.4" fill="#0E2C44"/>' +
+      '<circle cx="48.7" cy="67.5" r="1.8" fill="#FFFFFF"/>' +
+      '<circle cx="74.7" cy="67.5" r="1.8" fill="#FFFFFF"/>' +
+      '<path d="M54 78 Q 60 75.5 66 78 Q 63 85 60 86.5 Q 57 85 54 78 Z" fill="#FDD000" stroke="#E0A800" stroke-width="1.2" stroke-linejoin="round"/>' +
+      '<ellipse cx="38" cy="82" rx="5.5" ry="3.3" fill="#FDD000" opacity=".65"/>' +
+      '<ellipse cx="82" cy="82" rx="5.5" ry="3.3" fill="#FDD000" opacity=".65"/>' +
+      '</svg>',
+    greeting:
+      'こんにちは、ショウです。智翔館のお仕事のこと、気軽に聞いてくださいね。' +
+      '仕事の中身・時給・研修・見学など、募集ページの内容をもとに、AIのわたしがお答えします。',
+  };
+
   function attr(name, def) {
     var v = script.getAttribute(name);
     return v == null || v === '' ? def : v;
@@ -93,11 +119,13 @@
     ':host{all:initial}' +
     '*{box-sizing:border-box;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif;letter-spacing:0;line-height:1.6}' +
     '.launch{position:fixed;' + SIDE + ':16px;bottom:' + BOTTOM + 'px;z-index:2147483000;display:flex;align-items:center;gap:8px;' +
-    'padding:10px 16px 10px 12px;border:2px solid ' + YELLOW + ';border-radius:999px;background:' + NAVY + ';color:#fff;font-size:15px;font-weight:700;' +
+    'padding:6px 16px 6px 6px;border:2px solid ' + YELLOW + ';border-radius:999px;background:' + NAVY + ';color:#fff;font-size:15px;font-weight:700;' +
     'box-shadow:0 6px 20px rgba(14,44,68,.35);cursor:pointer}' +
     '.launch:hover{filter:brightness(1.12)}.launch:focus-visible{outline:3px solid ' + YELLOW + ';outline-offset:3px}' +
     '.launch .dot{width:8px;height:8px;border-radius:50%;background:' + YELLOW + ';margin-left:2px}' +
-    '.launch svg{width:22px;height:22px;flex:none}' +
+    '.ava{flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#fff;overflow:hidden}' +
+    '.ava svg{width:94%;height:94%}' +
+    '.launch .ava{width:34px;height:34px}.head .ava{width:44px;height:44px}' +
     '.panel{position:fixed;' + SIDE + ':16px;bottom:' + BOTTOM + 'px;z-index:2147483001;width:380px;max-width:calc(100vw - 32px);' +
     'height:600px;max-height:calc(100vh - ' + (BOTTOM + 16) + 'px);display:flex;flex-direction:column;background:#fff;color:#1f2a33;' +
     'border-radius:16px;overflow:hidden;box-shadow:0 12px 40px rgba(14,44,68,.3)}' +
@@ -108,6 +136,7 @@
     '.x:hover{background:rgba(255,255,255,.12)}.x:focus-visible{outline:2px solid ' + YELLOW + '}' +
     '.log{flex:1;overflow-y:auto;padding:14px 14px 6px;background:#f5f7f9}' +
     '.msg{max-width:88%;margin:0 0 10px;padding:9px 12px;border-radius:14px;font-size:14px;white-space:normal;word-break:break-word}' +
+    '.row{display:flex;align-items:flex-start;gap:8px}.row .ava{width:30px;height:30px;border:1px solid #e3e8ed}.row .msg{max-width:calc(100% - 46px)}' +
     '.bot{background:#fff;border:1px solid #e3e8ed;border-top-left-radius:4px}' +
     '.me{margin-left:auto;background:' + NAVY + ';color:#fff;border-top-right-radius:4px}' +
     '.msg a{color:#0b63b6;text-decoration:underline}.me a{color:#fff}' +
@@ -129,16 +158,13 @@
     '.panel{' + SIDE + ':0;bottom:0;width:100%;max-width:100%;height:85vh;max-height:85vh;border-radius:16px 16px 0 0}}' +
     '[hidden]{display:none!important}';
 
-  var ICON =
-    '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16H6.5' +
-    'A2.5 2.5 0 0 1 4 13.5v-8Z" fill="#fff"/><circle cx="9" cy="9.5" r="1.2" fill="' + NAVY + '"/><circle cx="12" cy="9.5" r="1.2" fill="' + NAVY + '"/>' +
-    '<circle cx="15" cy="9.5" r="1.2" fill="' + YELLOW + '"/></svg>';
+  var AVATAR = '<span class="ava">' + CHARACTER.avatar + '</span>';
 
   root.innerHTML =
     '<style>' + css + '</style>' +
-    '<button class="launch" type="button" aria-haspopup="dialog" aria-expanded="false">' + ICON + '<span>AIに質問</span><span class="dot"></span></button>' +
-    '<section class="panel" role="dialog" aria-label="智翔館の採用についての質問窓口" hidden>' +
-    '<div class="head"><div class="t"><b>お仕事の質問窓口<span class="badge">AI</span></b><small>智翔館グループの採用について、AIがお答えします</small></div>' +
+    '<button class="launch" type="button" aria-haspopup="dialog" aria-expanded="false">' + AVATAR + '<span>AIに質問</span><span class="dot"></span></button>' +
+    '<section class="panel" role="dialog" aria-label="智翔館の採用についての質問窓口（AIの' + CHARACTER.name + '）" hidden>' +
+    '<div class="head">' + AVATAR + '<div class="t"><b>' + CHARACTER.name + '<span class="badge">AI</span></b><small>智翔館の採用について、AIがお答えします</small></div>' +
     '<button class="x" type="button" aria-label="閉じる">×</button></div>' +
     '<div class="log" aria-live="polite"></div>' +
     '<form class="form"><textarea rows="1" maxlength="' + MAX_CHARS + '" placeholder="気になることを入力してください" aria-label="質問"></textarea>' +
@@ -174,7 +200,16 @@
     var d = document.createElement('div');
     d.className = 'msg ' + (role === 'user' ? 'me' : 'bot');
     d.innerHTML = render(text);
-    log.appendChild(d);
+    if (role === 'user') {
+      log.appendChild(d);
+    } else {
+      // AIの吹き出しは、左にキャラクターの顔を付ける
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = AVATAR;
+      row.appendChild(d);
+      log.appendChild(row);
+    }
     return d;
   }
   function scrollDown() {
@@ -182,9 +217,7 @@
   }
   function draw() {
     log.innerHTML = '';
-    bubble('assistant',
-      'こんにちは。智翔館グループのお仕事について、気になることを聞いてください。' +
-      '仕事の中身・時給・研修・見学など、募集ページの内容をもとにAIがお答えします。');
+    bubble('assistant', CHARACTER.greeting);
     if (!state.messages.length) {
       var chips = document.createElement('div');
       chips.className = 'chips';
