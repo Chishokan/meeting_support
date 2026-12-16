@@ -32,25 +32,28 @@
 
   // ---- キャラクター（名前・絵・最初のあいさつ） ----
   // 名前は lib/recruitChat/prompt.ts の CHARACTER.name と同じにする（AIの話し方はそちらで決める）。
-  // 絵は智翔館のマークの黄色い球から作った「ひなた」（元の絵：project-files の recruit-chatbot/character/hinata.svg）。
+  // 絵は黄色いひよこの「ショウ」。頭の青い羽は智翔館のマークの鳥から（元の絵：project-files の recruit-chatbot/character/sho-hiyoko.svg）。
   var CHARACTER = {
-    name: 'ひなた',
+    name: 'ショウ',
     avatar:
       '<svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">' +
-      '<path d="M60 26 C 54 14, 60 4, 76 4 C 67 9, 64 16, 66 27 Z" fill="#005D97"/>' +
-      '<circle cx="60" cy="68" r="44" fill="#FDD000"/>' +
-      '<path d="M60 112 C 84 112, 104 92, 104 68 C 104 62, 103 57, 101 52 C 102 80, 84 102, 58 104 C 44 105, 32 99, 24 92 C 32 104, 45 112, 60 112 Z" fill="#E9BD00"/>' +
-      '<path d="M30 52 C 35 38, 48 30, 62 30 C 50 35, 40 44, 36 58 Z" fill="#FFFFFF" opacity=".75"/>' +
-      '<ellipse cx="46" cy="68" rx="5" ry="6.6" fill="#0E2C44"/>' +
-      '<ellipse cx="74" cy="68" rx="5" ry="6.6" fill="#0E2C44"/>' +
-      '<circle cx="47.6" cy="65.4" r="1.8" fill="#FFFFFF"/>' +
-      '<circle cx="75.6" cy="65.4" r="1.8" fill="#FFFFFF"/>' +
-      '<path d="M53 79 Q 60 86 67 79" fill="none" stroke="#0E2C44" stroke-width="3" stroke-linecap="round"/>' +
-      '<ellipse cx="35" cy="79" rx="6" ry="3.6" fill="#F29A1F" opacity=".45"/>' +
-      '<ellipse cx="85" cy="79" rx="6" ry="3.6" fill="#F29A1F" opacity=".45"/>' +
+      '<path d="M58 32 C 57 21, 67 12, 83 13 C 73 16, 67 22, 66 33 Z" fill="#005D97"/>' +
+      '<path d="M46 104 l-4 9 M46 104 l0 10 M46 104 l4 9 M74 104 l-4 9 M74 104 l0 10 M74 104 l4 9" stroke="#EE8A1A" stroke-width="3.4" stroke-linecap="round"/>' +
+      '<path d="M24 70 C 12 72, 5 82, 7 96 C 15 95, 22 89, 26 80 Z" fill="#F0B800"/>' +
+      '<path d="M95 62 C 98 50, 104 40, 114 33 C 117 45, 112 58, 100 70 Z" fill="#F0B800"/>' +
+      '<ellipse cx="60" cy="68" rx="42" ry="40" fill="#FDD000"/>' +
+      '<path d="M100.5 58 C 104 86, 86 108, 60 108 C 44 108, 31 101, 24 89 C 33 97, 45 101, 58 100.5 C 82 99.5, 100 83, 100.5 58 Z" fill="#F0C000"/>' +
+      '<path d="M29 54 C 34 41, 46 33, 60 32 C 48 37, 39 45, 35 57 Z" fill="#FFFFFF" opacity=".7"/>' +
+      '<ellipse cx="47" cy="68" rx="5" ry="6.4" fill="#0E2C44"/>' +
+      '<ellipse cx="73" cy="68" rx="5" ry="6.4" fill="#0E2C44"/>' +
+      '<circle cx="48.7" cy="65.5" r="1.8" fill="#FFFFFF"/>' +
+      '<circle cx="74.7" cy="65.5" r="1.8" fill="#FFFFFF"/>' +
+      '<path d="M53 76 Q 60 73 67 76 Q 63.5 84 60 85.5 Q 56.5 84 53 76 Z" fill="#F39A1E" stroke="#D97F12" stroke-width="1.2" stroke-linejoin="round"/>' +
+      '<ellipse cx="36.5" cy="80" rx="6" ry="3.6" fill="#F59A6A" opacity=".5"/>' +
+      '<ellipse cx="83.5" cy="80" rx="6" ry="3.6" fill="#F59A6A" opacity=".5"/>' +
       '</svg>',
     greeting:
-      'こんにちは、ひなたです。「ちょっと気になる」くらいで大丈夫ですよ。智翔館のお仕事のこと、気軽に聞いてみてください。' +
+      'こんにちは、ショウです。智翔館のお仕事のこと、気軽に聞いてくださいね。' +
       '仕事の中身・時給・研修・見学など、募集ページの内容をもとに、AIのわたしがお答えします。',
   };
 
