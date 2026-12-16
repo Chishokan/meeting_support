@@ -13,7 +13,7 @@ import {
   pageKeyOf,
   parseOrigins,
 } from './guard.ts';
-import { buildRecruitChatSystem, pageNote, LINE_URL } from './prompt.ts';
+import { buildRecruitChatSystem, pageNote, LINE_URL, CHARACTER } from './prompt.ts';
 
 test('会話を整える：役割と中身が文字列のものだけ、空は捨てる', () => {
   const r = normalizeMessages([
@@ -146,4 +146,18 @@ test('回答資料：別会社の募集を案内せず、窓口がそろって�
   for (const m of beforeRules.matchAll(/時給\s*([\d,]+)円/g)) {
     assert.ok(Number(m[1].replace(/,/g, '')) >= 1087, m[0]);
   }
+});
+
+test('キャラクター：指示に名前と人柄が入り、窓（widget.js）の名前とそろっている', () => {
+  const a = buildRecruitChatSystem('資料A');
+  assert.ok(a.includes(`「${CHARACTER.name}」`));
+  assert.ok(a.includes(CHARACTER.persona));
+  assert.ok(a.includes('人のふりはしない'), 'AIであることを隠さない');
+  // 人柄は答え方の決まりより前に置き、決まり（資料にないことは答えない など）はそのまま残す
+  assert.ok(a.indexOf('## あなたのキャラクター') < a.indexOf('## 答え方の決まり'));
+  assert.ok(a.includes('下の【回答資料】に書いてあることだけで答える'));
+  const widget = readFileSync(path.join(process.cwd(), 'public', 'recruit-chat', 'widget.js'), 'utf8');
+  assert.ok(widget.includes(`name: '${CHARACTER.name}'`), '窓の名前と指示の名前をそろえる');
+  assert.ok(widget.includes('<span>AIに質問</span>'), 'ボタンの言葉は人事ブログで紹介した「AIに質問」のまま');
+  assert.ok(widget.includes('class="badge">AI<'), '窓の名前の横に「AI」の印を出す');
 });
