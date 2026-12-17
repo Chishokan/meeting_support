@@ -142,6 +142,9 @@ test('回答資料：別会社の募集を案内せず、窓口がそろって�
   // 別会社の事業は「募集していない」と書く節にだけ出る
   const beforeRules = src.split('## 答えないこと')[0];
   assert.ok(!/チャイルドハート|夢未来|通信制/.test(beforeRules));
+  // 2026-12-16 人事：「プリンス英米学院」という名前はなくなり「英検教室」が正しい。英語講師は「急募」を外す
+  assert.ok(!/プリンス/.test(beforeRules), '旧名「プリンス英米学院」は答え方の決まりにだけ書く');
+  assert.ok(!/急募/.test(src), '英語講師の「急募」は外した');
   // 最低賃金（長崎県 2026-11-02〜 1,087円）を下回る時給を書いていない
   for (const m of beforeRules.matchAll(/時給\s*([\d,]+)円/g)) {
     assert.ok(Number(m[1].replace(/,/g, '')) >= 1087, m[0]);
