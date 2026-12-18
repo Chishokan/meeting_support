@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { STAFF } from '@/lib/core/staff';
+
+// ログイン画面（メールアドレス＋パスワード）。名前ログイン（部門とお名前を選ぶ）は v1.59.0 で廃止した。
 
 // ログイン後の行き先。既定は総合画面（/）。外部 URL へ飛ばされないよう、"/" で始まる相対パスだけを受け付ける。
 function nextPath(): string {
@@ -20,8 +21,7 @@ const NOTICES: Record<string, string> = {
   staff: 'このアカウントでは智翔館アプリを利用できません。管理者にお問い合わせください。',
 };
 
-export default function LoginForm({ hubReady, legacy, forgotUrl }: { hubReady: boolean; legacy: boolean; forgotUrl: string }) {
-  const [mode, setMode] = useState<'hub' | 'legacy'>(hubReady ? 'hub' : 'legacy');
+export default function LoginForm({ hubReady, forgotUrl }: { hubReady: boolean; forgotUrl: string }) {
   const [notice, setNotice] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,11 +31,6 @@ export default function LoginForm({ hubReady, legacy, forgotUrl }: { hubReady: b
   const [password, setPassword] = useState('');
   const [depts, setDepts] = useState<string[]>([]);
   const [dept, setDept] = useState('');
-
-  // 従来の入り方
-  const [campus, setCampus] = useState(STAFF[0].campus);
-  const [name, setName] = useState(STAFF[0].names[0]);
-  const names = STAFF.find((s) => s.campus === campus)?.names ?? [];
 
   useEffect(() => {
     const n = new URLSearchParams(window.location.search).get('notice') || '';
@@ -71,86 +66,53 @@ export default function LoginForm({ hubReady, legacy, forgotUrl }: { hubReady: b
     post('/api/auth/login', { email, password, campus: depts.length ? dept : undefined });
   }
 
-  function submitLegacy(e: React.FormEvent) {
-    e.preventDefault();
-    post('/api/login', { name, campus });
-  }
-
-  if (mode === 'hub') {
+  // 共通ログインの設定（HUB_API_URL・HUB_API_SECRET）が無い環境では入れない（手元で動かすときなど）
+  if (!hubReady) {
     return (
       <div className="wrap">
-        <form className="card" onSubmit={submitHub}>
+        <div className="card">
           <h1>智翔館アプリ</h1>
-          <p className="sub">メールアドレスとパスワードでログインします</p>
-          {notice && <div className="err">{notice}</div>}
-
-          {depts.length === 0 ? (
-            <>
-              <label>メールアドレス</label>
-              <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              <label>パスワード</label>
-              <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            </>
-          ) : (
-            <>
-              <label>どの部門で使いますか（兼務の方）</label>
-              <select value={dept} onChange={(e) => setDept(e.target.value)}>
-                {depts.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-            </>
-          )}
-
-          <button className="primary" disabled={busy}>
-            {busy ? '確認中…' : depts.length ? 'この部門ではじめる' : 'ログイン'}
-          </button>
-          {err && <div className="err">{err}</div>}
-          <p className="sub" style={{ marginTop: 12 }}>
-            {forgotUrl ? <a href={forgotUrl}>パスワードを忘れた方・まだ決めていない方</a> : 'パスワードがわからないときは、管理者にお問い合わせください。'}
-          </p>
-          {legacy && (
-            <p className="sub">
-              <a href="#" onClick={(e) => { e.preventDefault(); setErr(''); setMode('legacy'); }}>
-                メールアドレスでのログインがまだの方（従来の入り方）
-              </a>
-            </p>
-          )}
-        </form>
+          <p className="sub">この環境ではログインの設定ができていません。管理者にお問い合わせください。</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="wrap">
-      <form className="card" onSubmit={submitLegacy}>
+      <form className="card" onSubmit={submitHub}>
         <h1>智翔館アプリ</h1>
-        <p className="sub">{hubReady ? '従来の入り方：お名前を選んで始めてください' : 'テスト運用中：お名前を選んで始めてください'}</p>
+        <p className="sub">メールアドレスとパスワードでログインします</p>
         {notice && <div className="err">{notice}</div>}
 
-        <label>事業部</label>
-        <select value={campus} onChange={(e) => { setCampus(e.target.value); setName(STAFF.find((s) => s.campus === e.target.value)?.names[0] ?? ''); }}>
-          {STAFF.map((s) => (
-            <option key={s.campus} value={s.campus}>{s.campus}</option>
-          ))}
-        </select>
+        {depts.length === 0 ? (
+          <>
+            <label>メールアドレス</label>
+            <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <label>パスワード</label>
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </>
+        ) : (
+          <>
+            <label>どの部門で使いますか（兼務の方）</label>
+            <select value={dept} onChange={(e) => setDept(e.target.value)}>
+              {depts.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+          </>
+        )}
 
-        <label>お名前</label>
-        <select value={name} onChange={(e) => setName(e.target.value)}>
-          {names.map((n) => (
-            <option key={n} value={n}>{n}</option>
-          ))}
-        </select>
-
-        <button className="primary" disabled={busy || !name || !legacy}>
-          {busy ? '準備中…' : 'はじめる'}
+        <button className="primary" disabled={busy}>
+          {busy ? '確認中…' : depts.length ? 'この部門ではじめる' : 'ログイン'}
         </button>
         {err && <div className="err">{err}</div>}
-        {hubReady && (
-          <p className="sub" style={{ marginTop: 12 }}>
-            <a href="#" onClick={(e) => { e.preventDefault(); setErr(''); setMode('hub'); }}>メールアドレスでログインする</a>
-          </p>
-        )}
+        <p className="sub" style={{ marginTop: 12 }}>
+          {forgotUrl ? <a href={forgotUrl}>パスワードを忘れた方・まだ決めていない方</a> : 'パスワードがわからないときは、管理者にお問い合わせください。'}
+        </p>
+        <p className="sub">
+          「部門とお名前を選ぶ」入り方は終了しました。パスワードをまだ決めていない方は、上のリンクから決めてください。
+        </p>
       </form>
     </div>
   );
