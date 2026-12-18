@@ -12,6 +12,18 @@
  *   - action:'deleteMoshiResults' … 「模試成績」の「削除」列に 1 を立てる
  *   - action:'saveMoshiKenitsu'   … 「県一斉成績」に取り込んだ県一斉模試の1回分を入れる（同じ回ID の行は入れかえる。氏名の列は無い）
  *   - action:'deleteMoshiKenitsu' … 「県一斉成績」から1回分の行を消す
+ *   - action:'listTsuchihyo'      … 「通知表」（削除した行は除く）と「通知表受付」をすべて返す
+ *   - action:'saveTsuchihyo'      … 「通知表」に1人1学期の行を追加、または ID が同じ行を上書き
+ *   - action:'deleteTsuchihyo'    … 「通知表」の「削除」列に 1 を立てる
+ *   - action:'addTsuchihyoIntake' / 'setTsuchihyoIntake' … 「通知表受付」（生徒・保護者の送信）に1件足す／状態を変える
+ *   - action:'saveTsuchihyoImage' / 'getTsuchihyoImage'  … 通知表の元画像を限定共有フォルダに保存する／返す
+ *
+ * 【通知表を使うときの追加の手順】（本番用と dev 用で、それぞれ行う）
+ *  a. 会社のドライブの限定共有フォルダ（07_名簿成績出席/ の下）に「通知表画像」（dev 用は「通知表画像（dev）」）を作る。
+ *     このスクリプトを実行するアカウントに、そのフォルダの編集権限を付ける
+ *  b. プロジェクトの設定 → スクリプト プロパティに TSUCHIHYO_FOLDER_ID = そのフォルダの ID（URL の /folders/ の後ろ）を入れる
+ *  c. このファイルを貼り替えて、エディタで setupSeiseki をもう一度「実行」する（「通知表」「通知表受付」のシートができ、Drive の権限の承認が出る）
+ *  d. 「デプロイを管理 → 編集 → バージョン：新バージョン」で出し直す
  *
  * 【セットアップ手順】（本番用と dev 用で2回行う）
  * 1. 新しいスプレッドシートを作る（例「成績管理DB（本番）」「成績管理DB（dev）」）。
@@ -75,6 +87,13 @@ function doPost(e) {
       case 'deleteMoshiResults': return json_(deleteMoshiResults_(data));
       case 'saveMoshiKenitsu': return json_(saveMoshiKenitsu_(data));
       case 'deleteMoshiKenitsu': return json_(deleteMoshiKenitsu_(data));
+      case 'listTsuchihyo': return json_(listTsuchihyo_(data));
+      case 'saveTsuchihyo': return json_(saveTsuchihyo_(data));
+      case 'deleteTsuchihyo': return json_(deleteTsuchihyo_(data));
+      case 'addTsuchihyoIntake': return json_(addTsuchihyoIntake_(data));
+      case 'setTsuchihyoIntake': return json_(setTsuchihyoIntake_(data));
+      case 'saveTsuchihyoImage': return json_(saveTsuchihyoImage_(data));
+      case 'getTsuchihyoImage': return json_(getTsuchihyoImage_(data));
       default: return json_({ ok: false, reason: 'unknown_action' });
     }
   } catch (err) {
@@ -91,6 +110,12 @@ function setupSeiseki() {
   moshiSheet_(MOSHI_EXAM_SHEET, MOSHI_EXAM_HEADERS);
   moshiSheet_(MOSHI_RESULT_SHEET, MOSHI_RESULT_HEADERS);
   moshiSheet_(MOSHI_KEN_SHEET, moshiKenHeaders_());
+  moshiSheet_(TSU_SHEET, TSU_HEADERS);
+  moshiSheet_(TSU_INTAKE_SHEET, TSU_INTAKE_HEADERS);
+  // 通知表の元画像のフォルダ（スクリプト プロパティ TSUCHIHYO_FOLDER_ID）。ここで開いて、Drive の権限の承認も済ませる
+  var tsuFolderId = PropertiesService.getScriptProperties().getProperty('TSUCHIHYO_FOLDER_ID');
+  if (tsuFolderId) Logger.log('通知表の画像フォルダ：' + DriveApp.getFolderById(tsuFolderId).getName());
+  else Logger.log('通知表の画像フォルダが未設定です（スクリプト プロパティ TSUCHIHYO_FOLDER_ID）。通知表の保存はできません');
   var first = book_().getSheets()[0];
   // 新しいスプレッドシートの空の「シート1」は消す
   if (first && first.getName() !== MOSHI_EXAM_SHEET && first.getLastRow() === 0 && book_().getSheets().length > 1) book_().deleteSheet(first);
@@ -454,4 +479,219 @@ function moshiDeleteKenRows_(sh, examId) {
     i--;
   }
   return n;
+}
+
+// ---- 通知表（/tsuchihyo。lib/tsuchihyo/store.ts） ---------------------------------
+// 「通知表」タブ：1行＝年度×学期×生徒1人。ID は「年度-学期の番号-student_id」なので、同じ生徒・同じ学期を保存し直すと上書きになる。
+//   氏名の列は持たない（student_id で名簿と結ぶ）。「9教科計」はシートで見るための列（9教科そろったときだけ。アプリは使わない）。
+// 「通知表受付」タブ：生徒・保護者が送信ページから送った1件。職員が確定すると「通知表」に入り、状態が「済」になる。
+// 元画像：スクリプト プロパティ TSUCHIHYO_FOLDER_ID のフォルダ（会社のドライブの限定共有フォルダ）。
+//   このスクリプトを実行しているアカウントに、そのフォルダの編集権限が要る。
+// ★見出しは lib/tsuchihyo/store.ts の recordToSheet / intakeToSheet と同じ名前にする。
+
+var TSU_SHEET = '通知表';
+var TSU_SUBJECTS = ['国語', '英語', '数学', '社会', '理科', '音楽', '美術', '保体', '技家'];
+var TSU_HEADERS = ['ID', '年度', '学期', 'student_id', '部門', '校舎', '学年'].concat(TSU_SUBJECTS,
+  ['9教科計', '画像', '入力', '作成日時', '作成者', '更新日時', '更新者', '削除']);
+var TSU_INTAKE_SHEET = '通知表受付';
+var TSU_INTAKE_HEADERS = ['ID', '受付日時', '年度', '学期', '校舎', '学年', '氏名', '画像', '読み取り', '状態', '更新日時', '更新者'];
+
+function tsuTotal_(obj) {
+  var sum = 0;
+  for (var i = 0; i < TSU_SUBJECTS.length; i++) {
+    var v = String(obj[TSU_SUBJECTS[i]] == null ? '' : obj[TSU_SUBJECTS[i]]).trim();
+    if (!/^[1-5]$/.test(v)) { obj['9教科計'] = ''; return; }
+    sum += Number(v);
+  }
+  obj['9教科計'] = String(sum);
+}
+
+function listTsuchihyo_(data) {
+  try {
+    var records = moshiRows_(moshiSheet_(TSU_SHEET, TSU_HEADERS), TSU_HEADERS)
+      .filter(function (x) { return x.obj['削除'] !== '1'; })
+      .map(function (x) { delete x.obj['削除']; return x.obj; });
+    var intakes = moshiRows_(moshiSheet_(TSU_INTAKE_SHEET, TSU_INTAKE_HEADERS), TSU_INTAKE_HEADERS)
+      .map(function (x) { return x.obj; });
+    return { ok: true, saved: 'tsuchihyo', records: records, intakes: intakes, fetchedAt: nowJp_() };
+  } catch (err) {
+    return { ok: false, reason: 'db_open_failed:' + err };
+  }
+}
+
+// data.rows = [{見出し名: 値}]。ID が同じ行があれば上書き（画像が空なら前の画像を残す。消した行は戻す）、無ければ足す。
+function saveTsuchihyo_(data) {
+  var list = data.rows || [];
+  if (!list.length) return { ok: true, saved: 'tsuchihyo', items: [] };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = moshiSheet_(TSU_SHEET, TSU_HEADERS);
+    var col = colMap_(sh);
+    var width = Math.max(sh.getLastColumn(), TSU_HEADERS.length);
+    var rows = moshiRows_(sh, TSU_HEADERS);
+    var byId = {};
+    for (var i = 0; i < rows.length; i++) byId[rows[i].obj['ID']] = rows[i];
+    var ts = nowJp_();
+    var user = String(data.user || '');
+    var keep = { '作成日時': 1, '作成者': 1, '更新日時': 1, '更新者': 1, '削除': 1, '9教科計': 1 };
+    var appended = [];
+    var items = [];
+    for (var n = 0; n < list.length; n++) {
+      var rec = list[n] || {};
+      var id = String(rec['ID'] || '').trim();
+      if (!id) continue;
+      var cur = byId[id];
+      var obj = {};
+      for (var h = 0; h < TSU_HEADERS.length; h++) {
+        var hh = TSU_HEADERS[h];
+        if (keep[hh]) obj[hh] = cur ? cur.obj[hh] : '';
+        else obj[hh] = rec[hh] == null ? '' : String(rec[hh]);
+      }
+      if (cur && !obj['画像']) obj['画像'] = cur.obj['画像'];
+      if (!cur || !obj['作成日時']) { obj['作成日時'] = ts; obj['作成者'] = user; }
+      obj['更新日時'] = ts;
+      obj['更新者'] = user;
+      obj['削除'] = '';
+      tsuTotal_(obj);
+      if (cur && cur.row > 0) {
+        sh.getRange(cur.row, 1, 1, width).setNumberFormat('@').setValues([moshiToRow_(obj, col, width, TSU_HEADERS)]);
+        cur.obj = obj;
+      } else if (cur) {
+        // この保存の中で同じ ID が2回来た：先に足した行を差し替える
+        appended[cur.at] = moshiToRow_(obj, col, width, TSU_HEADERS);
+        cur.obj = obj;
+      } else {
+        appended.push(moshiToRow_(obj, col, width, TSU_HEADERS));
+        byId[id] = { row: -1, at: appended.length - 1, obj: obj };
+      }
+      var out = {};
+      for (var o in obj) out[o] = obj[o];
+      delete out['削除'];
+      items.push(out);
+    }
+    if (appended.length) sh.getRange(sh.getLastRow() + 1, 1, appended.length, width).setNumberFormat('@').setValues(appended);
+    return { ok: true, saved: 'tsuchihyo', items: items };
+  } catch (err) {
+    return { ok: false, reason: 'db_open_failed:' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteTsuchihyo_(data) {
+  var ids = data.ids || [];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = moshiSheet_(TSU_SHEET, TSU_HEADERS);
+    var col = colMap_(sh);
+    var rows = moshiRows_(sh, TSU_HEADERS);
+    var want = {};
+    for (var i = 0; i < ids.length; i++) want[String(ids[i])] = true;
+    var n = 0;
+    for (var r = 0; r < rows.length; r++) {
+      if (!want[rows[r].obj['ID']]) continue;
+      sh.getRange(rows[r].row, col['削除'] + 1).setValue('1');
+      sh.getRange(rows[r].row, col['更新日時'] + 1).setValue(nowJp_());
+      sh.getRange(rows[r].row, col['更新者'] + 1).setValue(String(data.user || ''));
+      n++;
+    }
+    return { ok: true, saved: 'tsuchihyo', deleted: n };
+  } catch (err) {
+    return { ok: false, reason: 'db_open_failed:' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 送信ページからの受付を1件足す。data.row = {見出し名: 値}
+function addTsuchihyoIntake_(data) {
+  var rec = data.row || {};
+  if (!String(rec['ID'] || '').trim()) return { ok: false, reason: 'bad_id' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = moshiSheet_(TSU_INTAKE_SHEET, TSU_INTAKE_HEADERS);
+    var col = colMap_(sh);
+    var width = Math.max(sh.getLastColumn(), TSU_INTAKE_HEADERS.length);
+    var obj = {};
+    for (var h = 0; h < TSU_INTAKE_HEADERS.length; h++) {
+      var hh = TSU_INTAKE_HEADERS[h];
+      obj[hh] = rec[hh] == null ? '' : String(rec[hh]);
+    }
+    obj['更新日時'] = '';
+    obj['更新者'] = '';
+    sh.getRange(sh.getLastRow() + 1, 1, 1, width).setNumberFormat('@').setValues([moshiToRow_(obj, col, width, TSU_INTAKE_HEADERS)]);
+    return { ok: true, saved: 'tsuchihyoIntake' };
+  } catch (err) {
+    return { ok: false, reason: 'db_open_failed:' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 受付の状態を変える。data = { ids, status: '確認待ち'|'済'|'取消', user }
+function setTsuchihyoIntake_(data) {
+  var ids = data.ids || [];
+  var status = String(data.status || '');
+  if (['確認待ち', '済', '取消'].indexOf(status) === -1) return { ok: false, reason: 'bad_status' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = moshiSheet_(TSU_INTAKE_SHEET, TSU_INTAKE_HEADERS);
+    var col = colMap_(sh);
+    var rows = moshiRows_(sh, TSU_INTAKE_HEADERS);
+    var want = {};
+    for (var i = 0; i < ids.length; i++) want[String(ids[i])] = true;
+    var n = 0;
+    for (var r = 0; r < rows.length; r++) {
+      if (!want[rows[r].obj['ID']]) continue;
+      sh.getRange(rows[r].row, col['状態'] + 1).setValue(status);
+      sh.getRange(rows[r].row, col['更新日時'] + 1).setValue(nowJp_());
+      sh.getRange(rows[r].row, col['更新者'] + 1).setValue(String(data.user || ''));
+      n++;
+    }
+    return { ok: true, saved: 'tsuchihyoIntake', changed: n };
+  } catch (err) {
+    return { ok: false, reason: 'db_open_failed:' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function tsuFolder_() {
+  var id = PropertiesService.getScriptProperties().getProperty('TSUCHIHYO_FOLDER_ID');
+  return id ? DriveApp.getFolderById(id) : null;
+}
+
+// 元画像を保存する。data = { name, base64, mimeType }。返すのはファイルID。
+function saveTsuchihyoImage_(data) {
+  try {
+    var folder = tsuFolder_();
+    if (!folder) return { ok: false, reason: 'folder_not_set' };
+    var name = String(data.name || 'tsuchihyo.jpg').replace(/[\\/:*?"<>|]/g, '_');
+    var blob = Utilities.newBlob(Utilities.base64Decode(String(data.base64 || '')), String(data.mimeType || 'image/jpeg'), name);
+    var file = folder.createFile(blob);
+    return { ok: true, saved: 'tsuchihyoImage', fileId: file.getId() };
+  } catch (err) {
+    return { ok: false, reason: 'image_save_failed:' + err };
+  }
+}
+
+// 元画像を返す（通知表の画像フォルダの中のファイルだけ）。data = { fileId }
+function getTsuchihyoImage_(data) {
+  try {
+    var folder = tsuFolder_();
+    if (!folder) return { ok: false, reason: 'folder_not_set' };
+    var file = DriveApp.getFileById(String(data.fileId || ''));
+    var parents = file.getParents();
+    var inside = false;
+    while (parents.hasNext()) if (parents.next().getId() === folder.getId()) inside = true;
+    if (!inside) return { ok: false, reason: 'not_found' };
+    var blob = file.getBlob();
+    return { ok: true, saved: 'tsuchihyoImage', base64: Utilities.base64Encode(blob.getBytes()), mimeType: blob.getContentType() };
+  } catch (err) {
+    return { ok: false, reason: 'not_found' };
+  }
 }

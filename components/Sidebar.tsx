@@ -64,6 +64,13 @@ const SEISEKI_NAV: NavGroup[] = [
       { href: '/moshi/junior/interview', label: '面談（中1・中2）', desc: '面談で見せる生徒ごとの成績と推移（国英数）' },
     ],
   },
+  {
+    title: '通知表',
+    items: [
+      { href: '/tsuchihyo', label: '通知表一覧', desc: '9教科の評定・提出状況・前の学期との差', exact: true },
+      { href: '/tsuchihyo/import', label: '通知表の取り込み', desc: '生徒・保護者から届いた分の確認と、写真の取り込み' },
+    ],
+  },
 ];
 
 export type SidebarApp = 'meeting' | 'seiseki';
