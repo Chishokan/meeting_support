@@ -8,7 +8,7 @@ import { addIntake, saveImage } from '@/lib/tsuchihyo/store';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-// 生徒・保護者の送信ページ（/t/<合言葉>）からの受付。ログイン不要（合言葉つきの URL を知っている人だけ）。
+// 生徒・保護者の送信ページ（/t/<合言葉>）からの受付。ログイン不要（開け閉めは lib/tsuchihyo/send.ts）。
 // { token, campus, grade, name, crop, full }
 //   crop … 評定の表だけを切り抜いた画像。AI にはこれだけを送る（氏名の欄は入らない）
 //   full … 通知表の写真の全体。限定共有フォルダに保存し、職員が確認画面で見る（AI には送らない）

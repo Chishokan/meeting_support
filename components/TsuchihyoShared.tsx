@@ -1,6 +1,6 @@
 'use client';
 
-// 通知表（/tsuchihyo・送信ページ /t/…）の画面で共通に使う部品：データの読み込み、画像の縮小と切り抜き、評定の入力欄。
+// 通知表（/tsuchihyo・送信ページ /t）の画面で共通に使う部品：データの読み込み、画像の縮小と切り抜き、評定の入力欄。
 // 決まりと計算は lib/tsuchihyo/model.ts。
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';

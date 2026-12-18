@@ -1,18 +1,23 @@
-// 生徒・保護者の送信ページ（/t/<合言葉>）を開けるかどうか。サーバ専用。
-//   TSUCHIHYO_SEND_TOKEN … URL に入れる合言葉（16文字以上の英数字）。未設定なら送信ページは閉じたまま
-//   TSUCHIHYO_SEND_UNTIL … 受付の最終日（YYYY-MM-DD。日本時間のその日の終わりまで）。未設定なら期限なし
-// ★合言葉は LINE で配る URL に入る。集め終わったら TSUCHIHYO_SEND_TOKEN を消す（か変える）と、古い URL は使えなくなる。
+// 生徒・保護者の送信ページ（/t）を開けるかどうか。サーバ専用。
+//   既定 … 合言葉なしで開く（URL は /t）。URL を知っていれば誰でも送れるので、下の2つで閉じられるようにしてある
+//   TSUCHIHYO_SEND_UNTIL … 受付の最終日（YYYY-MM-DD。日本時間のその日の終わりまで）。集め終わる日を入れておく
+//   TSUCHIHYO_SEND_OFF   … 1 を入れると、すぐ閉じる（いたずらの送信が続いたとき・集めていない時期）
+//   TSUCHIHYO_SEND_TOKEN … 入れると、URL が /t/<その値> だけになる（任意。16文字以上の英数字）。/t は開かなくなる
+// ★合言葉なしのあいだの守りは、続けて送れる数の上限（下の allowSend）と、名簿・読み取り結果を返さないこと。
 
 import { timingSafeEqual } from 'crypto';
 
 export type SendState = 'open' | 'closed' | 'bad_token';
 
 export function sendState(token: string, now = new Date()): SendState {
+  if ((process.env.TSUCHIHYO_SEND_OFF || '').trim() === '1') return 'closed';
   const want = process.env.TSUCHIHYO_SEND_TOKEN || '';
-  if (want.length < 16) return 'closed';
-  const a = Buffer.from(String(token));
-  const b = Buffer.from(want);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return 'bad_token';
+  if (want) {
+    if (want.length < 16) return 'closed';
+    const a = Buffer.from(String(token));
+    const b = Buffer.from(want);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return 'bad_token';
+  }
   const until = process.env.TSUCHIHYO_SEND_UNTIL || '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(until)) {
     const end = Date.parse(`${until}T23:59:59+09:00`);
