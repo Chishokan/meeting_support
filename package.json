@@ -1,6 +1,6 @@
 {
   "name": "chishokan-chat",
-  "version": "1.58.3",
+  "version": "1.59.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

@@ -7,7 +7,7 @@ export const SESSION_MAX_AGE = 60 * 60 * 12; // 12時間
  * Cookie の中のロールを、署名を確かめずに読む（middleware 用。Edge では auth.ts の署名の確認を使えないため）。
  * ★スタッフに開いていない画面・API を「止める」ためだけに使う（このロールだから通す、という使い方はしない）。
  *   Cookie を書き換えると署名が合わなくなり、各画面・API の getSession（auth.ts）でログインしていない扱いになる。
- * 署名付き（v2.）でない Cookie（従来のログイン）にはロールが無いので undefined。形は auth.ts の encodeSession。
+ * 署名付き（v2.）でない Cookie（鍵の無い手元の環境だけ）にはロールが無いので undefined。形は sessionToken.ts の encodeSessionToken。
  */
 export function peekSessionRole(raw: string | undefined | null): string | undefined {
   if (!raw || !raw.startsWith('v2.')) return undefined;
