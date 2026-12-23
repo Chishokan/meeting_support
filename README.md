@@ -1262,6 +1262,14 @@ node scripts/check-yoko.mjs --confirmed # 確定のものだけ（不足があ�
    答えは文字のまま流して返す
 3. 断るとき（長すぎる・回数が多すぎる・止めている）は、画面にそのまま出せる文を 4xx/5xx で返す（文は `lib/recruitChat/prompt.ts` の REFUSALS）
 4. 質問と答えは会話ログ（`logInteraction`。利用者は「採用サイトの訪問者」、部門は「採用チャット」）に残す。よく来る質問を回答資料に足すのに使う
+5. キャラクター「ショウ」が育つ（v1.61.0。人事が「姿が育つ＋人事が教える」を選んだ）。決まりは `lib/recruitChat/growth.ts`、置き場は `lib/recruitChat/store.ts`
+   （表は `supabase/migrations/0012_recruit_chat.sql`。Supabase が未設定・表が無いときは、姿は「ひよこ」のまま・記録しないだけで、答えは止まらない）
+   - 姿が育つ：答えた質問1つにつき `recruit_chat_answers` に1行（質問の文は持たない）。行の数で ひよこ（0）→わかどり（50）→はばたき（200）→翔（500）。
+     窓は `GET /api/recruit-chat/stats` でいまの姿を聞き、ボタン・窓の頭・吹き出しの顔を変え、あいさつの下に「次の姿まであと◯問」を出す。
+     答えるときのヘッダ `X-Sho-Answered`（答える前の数）で、その質問でちょうど育ったら、その場で知らせる。前に来たときより育っていたら、窓を開いたときに1回知らせる（localStorage）
+   - 人事が教える：答えに「資料にはまだありません」（prompt.ts の決まりの言い方）が入った質問は `recruit_chat_lessons` に残す。
+     人事が `/recruit-chat/teach`（社員のログインが必要）で答えを書いて「教える」と、次の質問から指示の【人事が教えたこと】に入る（サーバごとに最大1分おくれ）。
+     訪問者の話から自動では覚えない。「教えない」「消す」「聞かれる前に教えておく」もできる
 
 画面・ファイル：
 - 答えの元（回答資料）`lib/recruitChat/answerSource.md` ★条件・窓口が変わったらここを直す（直すと答えが変わる。ビルド時に文字列として取り込む）。
@@ -1271,6 +1279,7 @@ node scripts/check-yoko.mjs --confirmed # 確定のものだけ（不足があ�
 - 窓 `public/recruit-chat/widget.js`。`data-page`（toshin・teacher・red-hiu・parttime・mid・new。省略すると URL から決める）で、最初に出す質問のボタンと、
   AI に伝える「どのページを見ているか」が変わる。`data-position="left"`・`data-bottom`・`data-bottom-mobile`（px）で位置を変えられる
 - お試しページ `/recruit-chat`（`?page=toshin` などで、どのページとして聞くかを変える）。採用サイトに載せる前の確認に使う
+- ショウに教える画面 `/recruit-chat/teach`（`app/(recruit-chat)/recruit-chat/teach/`、受け口 `app/api/recruit-chat/lessons`）。姿の絵は `public/recruit-chat/sho/lv1〜4.svg`（窓の中の絵と同じ）
 - 計測：窓を開いた・送った・採用LINEを押したときに、ページの dataLayer へ `recruit_chat_open`・`recruit_chat_send`・`recruit_chat_line_click` を送る
   （採用サイトの Googleタグマネージャーでイベントとして拾えば GA4 で数えられる）
 
