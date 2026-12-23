@@ -11,6 +11,7 @@ import {
   entryKey,
   entryKindOf,
   entryToSheetRow,
+  fillGuardian,
   gradeFromForm,
   courseOf,
   isReapplied,
@@ -189,6 +190,18 @@ test('経理画面には請求が出る種別だけを出し、台帳の項目�
   assert.equal(rows[0].keiriStatus, '未請求'); // 空欄は未請求として出す
   assert.equal(rows[2].found, false);
   for (const k of ['contacted', 'result', 'closeDate', 'trialDate', 'meetingDate', 'agreed']) assert.equal(k in r1, false);
+});
+
+test('2回目以降の申込で届いた保護者のふりがなを、台帳の保護者名に足す', () => {
+  const kana = 'さとう みさき';
+  assert.equal(fillGuardian('', '佐藤 美咲', kana), '佐藤 美咲（さとう みさき）');
+  assert.equal(fillGuardian('佐藤 美咲', '佐藤　美咲', kana), '佐藤 美咲（さとう みさき）');   // 空白の違いは同じ人
+  assert.equal(fillGuardian('佐藤 美咲（サトウ ミサキ）', '佐藤 美咲', kana), '佐藤 美咲（サトウ ミサキ）'); // 入っている値は変えない
+  assert.equal(fillGuardian('佐藤 健一', '佐藤 美咲', kana), '佐藤 健一');                    // 別の保護者のふりがなは足さない
+  assert.equal(fillGuardian('佐藤 美咲', '佐藤 美咲', ''), '佐藤 美咲');
+  assert.equal(fillGuardian('佐藤 美咲', '', kana), '佐藤 美咲');
+  assert.equal(fillGuardian('', '', kana), '');
+  assert.equal(fillGuardian('佐藤 美咲', '佐藤 美咲', 'さ'.repeat(60)), '佐藤 美咲');        // 字数を超えるなら足さない
 });
 
 test('保護者名のかっこ書きをふりがなに分ける', () => {

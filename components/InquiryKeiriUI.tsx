@@ -11,6 +11,9 @@ import {
   KEIRI_STATUSES, PAY_METHODS, courseOf, keiriCsv, mergeSavedEntry, monthOfEntry, noteItems, optimisticRow, shortAppliedAt,
   type InquiryEntry, type KeiriEdit, type KeiriRow,
 } from '@/lib/inquiry/entries';
+import { changeByEntry, makesSkip, type ChangeAction, type InquiryChange } from '@/lib/inquiry/changes';
+import { changeReasonText } from '@/lib/inquiry/changeReason';
+import { ChangeSummary } from '@/components/InquiryChangesUI';
 
 type ListRes =
   | { ok: true; rows: KeiriRow[]; fetchedAt: string; backend: 'sheet' | 'local'; today: string }
@@ -78,6 +81,9 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
   const [openId, setOpenId] = useState('');
   const [message, setMessage] = useState('');
   const [messageErr, setMessageErr] = useState(false);
+  const [changes, setChanges] = useState<InquiryChange[]>([]);  // 小中等部からの「変更の申請」
+  const [changeNote, setChangeNote] = useState('');             // 申請を読めなかったとき（申込の一覧はそのまま使える）
+  const [onlyChange, setOnlyChange] = useState(false);
   const [savingIds, setSavingIds] = useState<string[]>([]); // 保存の応答を待っている申込（複数を同時に保存できる）
 
   const load = useCallback(async () => {
@@ -102,7 +108,16 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  // 申請は別に読む（読めなくても、申込の一覧と経理状況の保存は止めない）
+  const loadChanges = useCallback(async () => {
+    try {
+      const j = await (await fetch('/api/inquiry-board/changes?only=changes', { cache: 'no-store' })).json();
+      if (j.ok) { setChanges(j.changes); setChangeNote(''); } else setChangeNote(changeReasonText(j));
+    } catch { setChangeNote('通信の状態を確かめて、「更新」を押してください。'); }
+  }, []);
+
+  useEffect(() => { void load(); void loadChanges(); }, [load, loadChanges]);
+  const changeOf = useMemo(() => changeByEntry(changes), [changes]);
 
   const months = useMemo(() => {
     const set = new Set<string>();
@@ -126,9 +141,12 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
     return c;
   }, [scoped]);
 
+  const waiting = useMemo(() => scoped.filter((r) => changeOf.get(r.id)?.status === '申請中').length, [scoped, changeOf]);
+
   const shown = useMemo(() => {
     const q = query.trim().replace(/[\s　]/g, '');
     const list = scoped.filter((r) => {
+      if (onlyChange && changeOf.get(r.id)?.status !== '申請中') return false;
       if (status && r.keiriStatus !== status) return false;
       if (campus && r.campus !== campus) return false;
       if (form && r.courseName !== form) return false;
@@ -140,7 +158,7 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
     });
     // 常に申込日の新しい順（経理状況では並べ替えない。切り替えても行が動かない）
     return list.sort((a, b) => (a.appliedAt < b.appliedAt ? 1 : a.appliedAt > b.appliedAt ? -1 : 0));
-  }, [scoped, status, campus, form, query]);
+  }, [scoped, status, campus, form, query, onlyChange, changeOf]);
 
   const levelCounts = useMemo(() => {
     const inMonth = rows.filter((r) => !month || monthOfEntry(r.appliedAt) === month);
@@ -193,6 +211,29 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
     }
   }
 
+  /** 変更の申請を処理する。成功したら ''、失敗したらその理由の文を返す。 */
+  async function handleChange(row: KeiriRow, c: InquiryChange, action: ChangeAction, comment = ''): Promise<string> {
+    try {
+      const res = await fetch('/api/inquiry-board/changes', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: c.id, version: c.version, action, comment }),
+      });
+      const j = await res.json().catch(() => ({})) as { ok?: boolean; reason?: string; code?: string; message?: string; item?: InquiryChange };
+      if (j.item) setChanges((prev) => prev.map((x) => (x.id === c.id ? j.item! : x)));
+      if (!j.ok) return changeReasonText(j);
+      const who = `${row.studentName || '氏名なし'}さんの${c.kind}の申請を`;
+      // 請求なしのキャンセルは、経理状況も「請求不要」にする（まだ請求していないときだけ）
+      if (action === 'done' && makesSkip(c, row.keiriStatus)) {
+        if (await save(row, { ...editOf(row), keiriStatus: '請求不要' })) note(`${who}処理済みにし、経理状況を「請求不要」にしました。`);
+        return '';
+      }
+      note(who + (action === 'done' ? '処理済みにしました。' : action === 'return' ? '差し戻しました。' : '申請中に戻しました。'));
+      return '';
+    } catch {
+      return '送れませんでした。通信の状態を確かめて、もう一度押してください。';
+    }
+  }
+
   function changeStatusInline(row: KeiriRow, v: string) {
     // 差し戻しは経理メモが必須なので、詳細を開いて書いてもらう
     if (v === '差し戻し' && !row.keiriMemo) { setOpenId(row.id); note('差し戻しにするときは、詳細で経理メモを書いてから保存してください。'); return; }
@@ -226,6 +267,7 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
       {backend === 'local' && <p className="ib-note ib-note-dev">開発用のローカル保存で動いています（.data/inquiry-entries.json）。</p>}
       {reason && <p className="ib-note ib-note-err">{REASON_TEXT[reason] ?? `読み込みに失敗しました（${reason}）。`}</p>}
       {message && <p className={`ib-note ${messageErr ? 'ib-note-err' : ''}`} role={messageErr ? 'alert' : 'status'}>{message}</p>}
+      {changeNote && <p className="ib-note">変更の申請を読めませんでした（申込の一覧は使えます）。{changeNote}</p>}
 
       <div className="kr-top">
         <div className="ib-tabs" role="tablist" aria-label="学年の区分">
@@ -243,6 +285,9 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
             <b>{counts[c.key] ?? 0}</b><span>{c.label}</span>
           </button>
         ))}
+        <button className={`ib-sum warn ${onlyChange ? 'active' : ''}`} aria-pressed={onlyChange} onClick={() => setOnlyChange((v) => !v)} title="小中等部からの変更の申請で、まだ処理していないもの">
+          <b>{waiting}</b><span>変更の申請</span>
+        </button>
       </div>
 
       <div className="ib-toolbar">
@@ -264,7 +309,7 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
         </select>
         <input className="ib-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="氏名・保護者・電話・学校で検索" aria-label="氏名・保護者・電話・学校で検索" />
         <button className="ib-ghost" onClick={downloadCsv} disabled={!shown.length}>CSV</button>
-        <button className="ib-ghost" onClick={() => void load()} disabled={loading}>{loading ? '読込中…' : '更新'}</button>
+        <button className="ib-ghost" onClick={() => { void load(); void loadChanges(); }} disabled={loading}>{loading ? '読込中…' : '更新'}</button>
       </div>
 
       <div className="ib-list-head">
@@ -310,6 +355,7 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
                     {r.studentName || (r.found ? '（氏名なし）' : '（台帳の行が見つかりません）')}
                   </button>
                   {r.sibling && <span className="kr-chip" title={`同じ電話番号の別の生徒：${r.siblingNames.join('、')}`}>兄弟</span>}
+                  {changeOf.get(r.id)?.status === '申請中' && <span className="kr-chip hk-chip">{changeOf.get(r.id)!.kind}の申請</span>}
                   {r.kana && <small className="kr-sub">{r.kana}</small>}
                 </td>
                 <td>{r.grade}</td>
@@ -341,6 +387,8 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
         <DetailPanel
           key={open.id}
           row={open}
+          change={changeOf.get(open.id)}
+          onChangeAction={(c, action, comment) => handleChange(open, c, action, comment)}
           saving={savingIds.includes(open.id)}
           message={message}
           messageErr={messageErr}
@@ -358,8 +406,10 @@ export default function InquiryKeiriUI({ name }: { name: string }) {
   );
 }
 
-function DetailPanel({ row, saving, message, messageErr, onClose, onSave, userName }: {
+function DetailPanel({ row, change, onChangeAction, saving, message, messageErr, onClose, onSave, userName }: {
   row: KeiriRow;
+  change?: InquiryChange;
+  onChangeAction: (c: InquiryChange, action: ChangeAction, comment?: string) => Promise<string>;
   saving: boolean;
   message: string;
   messageErr: boolean;
@@ -368,6 +418,8 @@ function DetailPanel({ row, saving, message, messageErr, onClose, onSave, userNa
   userName: string;
 }) {
   const [draft, setDraft] = useState<KeiriEdit>(editOf(row));
+  // 申請の処理で経理状況が変わったら、下書きにも反映する（古い経理状況で上書き保存しないため）
+  useEffect(() => { setDraft((d) => ({ ...d, keiriStatus: row.keiriStatus })); }, [row.keiriStatus]);
   const needMemo = draft.keiriStatus === '差し戻し' && !draft.keiriMemo.trim();
   // フォームの内容（「項目名:値 ／ …」で届く）を項目ごとに分けて出す
   const fromForm = noteItems(row.note);
@@ -385,11 +437,15 @@ function DetailPanel({ row, saving, message, messageErr, onClose, onSave, userNa
     ...fromForm.filter((i) => !SHOWN_ABOVE.includes(i.label)).map((i): [string, string] => [i.label, i.value]),
     ['お問い合わせ内容', formItem('お問い合わせ内容')],
   ];
+  const blank = row.found ? '（未登録）' : ''; // 台帳の行が無いときは出さない
   const person: [string, string][] = [
     ['校舎（台帳）', [row.campus, row.no ? `#${row.no}` : ''].filter(Boolean).join(' ')],
     ['学校名', row.school],
-    ['ふりがな', row.kana],
-    ['保護者名', [row.guardianName, row.guardianKana && `（${row.guardianKana}）`].filter(Boolean).join('')],
+    // 氏名の4行は、grow へ書き写すときに抜けに気づけるよう、空でも行を出す
+    ['ふりがな', row.kana || blank],
+    ['生徒名', row.studentName || blank],
+    ['保護者ふりがな', row.guardianKana || blank],
+    ['保護者名', row.guardianName || blank],
     ['電話番号', row.phone],
     ['メールアドレス', row.email],
     ['郵便番号', row.postal],
@@ -407,6 +463,7 @@ function DetailPanel({ row, saving, message, messageErr, onClose, onSave, userNa
       </header>
       <div className="kr-panel-body">
         {message && <p className={`ib-note ${messageErr ? 'ib-note-err' : ''}`} role={messageErr ? 'alert' : 'status'}>{message}</p>}
+        {change && <ChangeBox key={change.id} row={row} change={change} busy={saving} onAction={onChangeAction} />}
         <section className="kr-box">
           <div className="kr-label" id="kr-status-label">経理状況</div>
           <div className="kr-seg" role="radiogroup" aria-labelledby="kr-status-label">
@@ -461,6 +518,61 @@ function DetailPanel({ row, saving, message, messageErr, onClose, onSave, userNa
         {needMemo && <p className="kr-hint">差し戻しにするときは、経理メモを書いてください。</p>}
       </div>
     </aside>
+  );
+}
+
+/** 小中等部からの変更の申請。中身を見て、処理済みにするか、理由を書いて差し戻す。 */
+function ChangeBox({ row, change, busy: rowBusy, onAction }: {
+  row: KeiriRow; change: InquiryChange; busy: boolean;
+  onAction: (c: InquiryChange, action: ChangeAction, comment?: string) => Promise<string>;
+}) {
+  const [returning, setReturning] = useState(false);
+  const [comment, setComment] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const act = async (action: ChangeAction) => {
+    if (action === 'return' && !comment.trim()) { setErr('差し戻す理由を書いてください。'); document.getElementById('hk-return')?.focus(); return; }
+    setBusy(true);
+    setErr('');
+    const e = await onAction(change, action, comment.trim());
+    setBusy(false);
+    setErr(e);
+    if (!e) { setReturning(false); setComment(''); }
+  };
+  const off = busy || rowBusy;
+  return (
+    <section className={`kr-box hk-box ${change.status === '申請中' ? 'wait' : ''}`} aria-label="変更の申請">
+      <h3>変更の申請</h3>
+      <ChangeSummary change={change} />
+      {change.status === '申請中' && row.keiriStatus === '請求済み' && (
+        <p className="ib-note">この申込は請求済みです。grow の請求の直しと、返金が要るかを確かめてください。</p>
+      )}
+      {change.status === '申請中' && !returning && (
+        <>
+          <div className="kr-actions">
+            <button type="button" className="ib-ghost" disabled={off} onClick={() => setReturning(true)}>差し戻す</button>
+            <button type="button" className="ib-primary" disabled={off} onClick={() => void act('done')}>{busy ? '保存中…' : '申請を処理済みにする'}</button>
+          </div>
+          <p className="kr-hint">{makesSkip(change, row.keiriStatus)
+            ? '処理済みにすると、経理状況も「請求不要」になります。'
+            : 'grow の金額を直してから、処理済みにしてください。経理状況は変わりません。'}</p>
+        </>
+      )}
+      {returning && (
+        <>
+          <label className="kr-label" htmlFor="hk-return">差し戻す理由<span className="req">必須</span></label>
+          <textarea id="hk-return" rows={3} maxLength={500} autoFocus value={comment} aria-invalid={!!err} onChange={(e) => { setComment(e.target.value); setErr(''); }} placeholder="例：参加する日数を確かめてください…" />
+          <div className="kr-actions">
+            <button type="button" className="ib-ghost" disabled={off} onClick={() => { setReturning(false); setErr(''); }}>やめる</button>
+            <button type="button" className="ib-primary" disabled={off} onClick={() => void act('return')}>{busy ? '保存中…' : '理由を付けて差し戻す'}</button>
+          </div>
+        </>
+      )}
+      {change.status === '処理済み' && (
+        <div className="kr-actions"><button type="button" className="ib-link" disabled={off} onClick={() => void act('reopen')}>処理済みを取り消す</button></div>
+      )}
+      {err && <p className="hk-err" role="alert">{err}</p>}
+    </section>
   );
 }
 
