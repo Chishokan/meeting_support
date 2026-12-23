@@ -394,3 +394,39 @@ export function startingBoards(
   const init = sameWeek ? sameWeek.board : prev ? carryOver(prev.board) : null;
   return { prev: prev?.board ?? null, init };
 }
+
+// ---- 数値報告（月次）の生徒数のはじめの値 ----
+
+/** 1教室の、いちばん新しい週礼の生徒数（day＝その会議の開催日）。 */
+export type LatestStudents = { day: string; grades: Record<string, string>; total: number };
+
+/**
+ * 教室ごとに、until（YYYY-MM-DD）までの会議でいちばん新しい生徒数を選ぶ（数値報告の初期値に使う）。
+ *   rows  … アプリに保存した表の、教室の行（どの会議の分が混ざっていてもよい）
+ *   seeds … スプレッドシートから写した週。同じ週に保存した表があれば、保存したほうを使う
+ * 人数が1つも入っていない行は飛ばして、その前の会議を見る。無い教室は入れない。
+ */
+export function latestStudents(
+  dept: string,
+  rows: { campus: string; day: string; data: unknown }[],
+  seeds: { day: string; board: Board }[],
+  until: string,
+): Record<string, LatestStudents> {
+  const pick = (list: { day: string; entry: CampusEntry }[]): LatestStudents | null => {
+    let best: LatestStudents | null = null;
+    for (const { day, entry } of list) {
+      const total = campusTotal(entry);
+      if (Number.isNaN(dayNum(day)) || day > until || total === null || total <= 0) continue;
+      if (!best || day > best.day) best = { day, grades: entry.grades, total };
+    }
+    return best;
+  };
+  const out: Record<string, LatestStudents> = {};
+  for (const c of boardCampuses(dept)) {
+    const saved = pick(rows.filter((r) => r.campus === c).map((r) => ({ day: r.day, entry: cleanEntry(r.data) })));
+    const seed = pick(seeds.map((s) => ({ day: s.day, entry: s.board.campuses[c] ?? emptyEntry() })));
+    const best = saved && seed && dayNum(seed.day) - dayNum(saved.day) > SAME_WEEK_DAYS ? seed : saved ?? seed;
+    if (best) out[c] = best;
+  }
+  return out;
+}

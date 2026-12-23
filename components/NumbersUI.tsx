@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEPARTMENTS,
   EVENT_GUIDES,
@@ -19,7 +19,9 @@ import {
   type NumberValues,
   type ReportKind,
 } from '@/lib/numberReports';
+import { nextStudents, putStudents, sameStudents, studentValues } from '@/lib/numberDefaults';
 import { useModalDismiss } from '@/lib/useModalDismiss';
+import { hasWeeklyBoard, type LatestStudents } from '@/lib/weeklyBoard';
 
 const KINDS: ReportKind[] = ['monthly', 'season'];
 const KIND_STORE = 'chishokan_numbers_kind';
@@ -156,7 +158,17 @@ export default function NumbersUI({ name, campus }: { name: string; campus: stri
   // 内訳ポップアップを開いている列（開いていなければ null）。
   const [breakdownOf, setBreakdownOf] = useState<NumberField | null>(null);
 
+  // 週礼の表の生徒数（教室ごと）。key は取ってきた部門と対象月。
+  const [students, setStudents] = useState<{ key: string; items: Record<string, LatestStudents> }>({ key: '', items: {} });
+  // 直前に生徒数を自動で入れた教室と、その人数。
+  const filled = useRef<{ place: string; auto: NumberValues }>({ place: '', auto: {} });
+  // 「この内容を読み込んで修正」で開いた登録（対象月・部門・教室）。登録済みの人数を週礼の人数で上書きしないため。
+  const opened = useRef('');
+
   const form = NUMBER_FORMS[kind];
+  // 週礼の表がある部門の月次だけ、生徒数（月末）の初期値を取ってくる（lib/numberDefaults.ts）。
+  const studentsKey = kind === 'monthly' && hasWeeklyBoard(dept) ? `${dept}/${period}` : '';
+  const latest = studentsKey && students.key === studentsKey ? students.items[site] : undefined;
   const shown = entries.filter((e) => e.period === period);
 
   async function load(k: ReportKind) {
@@ -186,8 +198,39 @@ export default function NumbersUI({ name, campus }: { name: string; campus: stri
     void load(k);
   }, []);
 
+  useEffect(() => {
+    if (!studentsKey) return;
+    let stale = false;
+    const done = (items: Record<string, LatestStudents>) => {
+      if (!stale) setStudents({ key: studentsKey, items });
+    };
+    // 取れなくても報告はできるので、失敗したときは空欄のままにする。
+    fetch(`/api/numbers/students?${new URLSearchParams({ dept, period })}`)
+      .then((res) => res.json())
+      .then((j) => done(j?.ok && j.items ? j.items : {}))
+      .catch(() => done({}));
+    return () => {
+      stale = true;
+    };
+  }, [studentsKey, dept, period]);
+
+  // 教室・対象月を選んだら、週礼の表の人数を生徒数（月末）に入れておく。
+  useEffect(() => {
+    if (kind !== 'monthly' || (studentsKey && students.key !== studentsKey)) return;
+    const place = site ? `${dept}/${site}` : '';
+    if (opened.current === `${period}/${place}`) return;
+    opened.current = '';
+    const want = latest ? studentValues(latest) : {};
+    const moved = Boolean(studentsKey && filled.current.place && filled.current.place !== place);
+    setValues(nextStudents(values, want, filled.current.auto, moved));
+    filled.current = { place, auto: want };
+    // values は読むだけ（入力のたびに入れ直さない）
+  }, [kind, studentsKey, students, dept, period, site]);
+
   function switchKind(next: ReportKind) {
     if (busy || next === kind) return;
+    filled.current = { place: '', auto: {} };
+    opened.current = '';
     setKind(next);
     setPeriod(defaultPeriod(next));
     setValues({});
@@ -238,6 +281,8 @@ export default function NumbersUI({ name, campus }: { name: string; campus: stri
 
   // 登録済みの内容を読み込んで、修正のたたき台にする。
   function edit(e: NumberEntry) {
+    filled.current = { place: `${e.dept}/${e.campus}`, auto: {} };
+    opened.current = `${e.period}/${e.dept}/${e.campus}`;
     setPeriod(e.period);
     setDept(e.dept);
     setSite(e.campus);
@@ -373,6 +418,22 @@ export default function NumbersUI({ name, campus }: { name: string; campus: stri
                       <button type="button" onClick={() => insertTemplate(cellKey(f, f.cols[0]), guide.template)}>
                         ひな形を入れる
                       </button>
+                    </div>
+                  )}
+                  {f.key === 'students' && latest && (
+                    <div className="num-guide">
+                      {sameStudents(values, studentValues(latest)) ? (
+                        <p>
+                          {fmtDate(latest.day)}の週礼の表の人数（{latest.total}名）を「月末」に入れています。変わっていれば直してください。
+                        </p>
+                      ) : (
+                        <>
+                          <p>{fmtDate(latest.day)}の週礼の表では {latest.total}名です。</p>
+                          <button type="button" onClick={() => setValues((prev) => putStudents(prev, studentValues(latest)))}>
+                            この人数を入れる
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
                   <div className="num-cols">
