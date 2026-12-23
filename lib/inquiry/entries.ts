@@ -306,6 +306,24 @@ export function splitGuardian(v: string): { name: string; kana: string } {
   return m ? { name: m[1].trim(), kana: m[2].trim() } : { name: (v || '').trim(), kana: '' };
 }
 
+/**
+ * 台帳の保護者名に、フォームで届いた保護者名・ふりがなを足す（同じ生徒の2回目以降の申込）。
+ * 担当者が直した値は上書きしない。足すのは、保護者名が空のときと、同じ保護者なのにふりがなだけ無いとき。
+ * 別の保護者（父と母など）の名前で届いたときは、ふりがなを取り違えないよう何も足さない。
+ * ふりがなを足すと上限の字数を超えるときも足さない（字数の検証で申込ごと落とさないため）。
+ */
+export function fillGuardian(current: string, name: string, kana: string, max = 60): string {
+  const cur = (current || '').trim();
+  const nm = (name || '').trim();
+  const kn = (kana || '').trim();
+  const base = cur || nm;
+  if (!base || !kn || !nm) return base;
+  const have = splitGuardian(base);
+  if (have.kana || nameKey(have.name) !== nameKey(splitGuardian(nm).name)) return base;
+  const joined = `${have.name}（${kn}）`;
+  return joined.length > max ? base : joined;
+}
+
 const digitsOf = (s: string) => (s || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, '');
 
 // 氏名の異体字（髙橋／高橋、山﨑／山崎 など）。同じ生徒が別の字で2行あるのを「兄弟」と数えないためにそろえる
