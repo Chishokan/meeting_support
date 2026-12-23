@@ -1598,6 +1598,9 @@ function RecordForm({ record, defaultCampus, today, user, nav, onClose, onSaved,
                 <div className="ib-grid">{fCampus}{fDate}{fName}{fKana}{fGrade}{fSchool}{fPhone}{fGuardian}</div>
               </section>
               {secOther}
+              <p className="ib-henkou">
+                <a href={`/inquiry-board/henkou?inquiry=${encodeURIComponent(record.id)}`} target="_blank" rel="noreferrer">申込のキャンセル・回数計算などを経理に申請する（別のタブで開きます）</a>
+              </p>
               <div ref={mergeRef}>
                 <MergeSection
                   record={record}

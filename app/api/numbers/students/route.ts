@@ -5,8 +5,8 @@ import { hasWeeklyBoard, latestStudents } from '@/lib/weeklyBoard';
 import { seedWeeks } from '@/lib/weeklyBoardSeed';
 import { boardStoreReady, recentCampusRows } from '@/lib/weeklyBoardStore';
 
-// 数値報告（月次）の「生徒数（月末）」の初期値。週礼の表のうち、対象月の月末まででいちばん新しい人数を教室ごとに返す。
-//   GET ?dept=RED個別&period=2026年12月分 → { ok, items: { 京町教室: { day, grades, total } } }
+// 数値報告（月次）の「生徒数」（月末・目標）の初期値。週礼の表のうち、対象月の月末まででいちばん新しい人数と予算を教室ごとに返す。
+//   GET ?dept=RED個別&period=2026年12月分 → { ok, items: { 京町教室: { day, grades, total, budget } } }
 // 見ることができるのは、週礼の表と同じく、その部門の人と管理部門（app/api/dept-minutes/board）。
 
 export const runtime = 'nodejs';

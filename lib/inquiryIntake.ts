@@ -11,6 +11,7 @@ import {
   BOARD_CAMPUSES, UNASSIGNED_CAMPUS, emptyInput, normalizeGrade, normalizePhone,
   type InquiryInput, type InquiryRecord,
 } from './inquiryRecords';
+import { fillGuardian } from './inquiry/entries';
 
 // ---- フォーム項目の読み取り ----------------------------------------------------
 
@@ -294,7 +295,7 @@ export function decideIntake(f: IntakeFields, existing: InquiryRecord[], todayIs
       ...pickInput(target),
       // 空欄だった項目だけ埋める（担当者が直した値は上書きしない）
       kana: target.kana || f.kana,
-      guardianName: target.guardianName || f.guardianName,
+      guardianName: fillGuardian(target.guardianName, f.guardianName, f.guardianKana),
       postal: target.postal || f.postal,
       address: target.address || f.address,
       phone: target.phone || f.phone,
@@ -320,7 +321,7 @@ export function decideIntake(f: IntakeFields, existing: InquiryRecord[], todayIs
     referrer: f.referrer,
     term: matchTerm(f.course || f.formName),
     note: [chunk, ...markers].join('\n'),
-    guardianName: f.guardianKana && f.guardianName ? `${f.guardianName}（${f.guardianKana}）` : f.guardianName,
+    guardianName: fillGuardian('', f.guardianName, f.guardianKana),
     postal: f.postal,
     address: f.address,
     email: f.email,

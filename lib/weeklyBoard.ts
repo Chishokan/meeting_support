@@ -397,8 +397,8 @@ export function startingBoards(
 
 // ---- 数値報告（月次）の生徒数のはじめの値 ----
 
-/** 1教室の、いちばん新しい週礼の生徒数（day＝その会議の開催日）。 */
-export type LatestStudents = { day: string; grades: Record<string, string>; total: number };
+/** 1教室の、いちばん新しい週礼の生徒数と予算（day＝その会議の開催日。予算が空欄なら budget は空）。 */
+export type LatestStudents = { day: string; grades: Record<string, string>; total: number; budget: string };
 
 /**
  * 教室ごとに、until（YYYY-MM-DD）までの会議でいちばん新しい生徒数を選ぶ（数値報告の初期値に使う）。
@@ -417,7 +417,7 @@ export function latestStudents(
     for (const { day, entry } of list) {
       const total = campusTotal(entry);
       if (Number.isNaN(dayNum(day)) || day > until || total === null || total <= 0) continue;
-      if (!best || day > best.day) best = { day, grades: entry.grades, total };
+      if (!best || day > best.day) best = { day, grades: entry.grades, total, budget: entry.budget };
     }
     return best;
   };

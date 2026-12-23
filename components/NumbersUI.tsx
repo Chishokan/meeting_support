@@ -166,7 +166,7 @@ export default function NumbersUI({ name, campus }: { name: string; campus: stri
   const opened = useRef('');
 
   const form = NUMBER_FORMS[kind];
-  // 週礼の表がある部門の月次だけ、生徒数（月末）の初期値を取ってくる（lib/numberDefaults.ts）。
+  // 週礼の表がある部門の月次だけ、生徒数（月末・目標）の初期値を取ってくる（lib/numberDefaults.ts）。
   const studentsKey = kind === 'monthly' && hasWeeklyBoard(dept) ? `${dept}/${period}` : '';
   const latest = studentsKey && students.key === studentsKey ? students.items[site] : undefined;
   const shown = entries.filter((e) => e.period === period);
@@ -214,7 +214,7 @@ export default function NumbersUI({ name, campus }: { name: string; campus: stri
     };
   }, [studentsKey, dept, period]);
 
-  // 教室・対象月を選んだら、週礼の表の人数を生徒数（月末）に入れておく。
+  // 教室・対象月を選んだら、週礼の表の人数を「月末」に、予算を「目標」に入れておく。
   useEffect(() => {
     if (kind !== 'monthly' || (studentsKey && students.key !== studentsKey)) return;
     const place = site ? `${dept}/${site}` : '';
@@ -424,13 +424,13 @@ export default function NumbersUI({ name, campus }: { name: string; campus: stri
                     <div className="num-guide">
                       {sameStudents(values, studentValues(latest)) ? (
                         <p>
-                          {fmtDate(latest.day)}の週礼の表の人数（{latest.total}名）を「月末」に入れています。変わっていれば直してください。
+                          {fmtDate(latest.day)}の週礼の表の人数（{latest.total}名）を「月末」に{latest.budget && `、予算（${latest.budget}名）を「目標」に`}入れています。変わっていれば直してください。
                         </p>
                       ) : (
                         <>
-                          <p>{fmtDate(latest.day)}の週礼の表では {latest.total}名です。</p>
+                          <p>{fmtDate(latest.day)}の週礼の表では {latest.total}名{latest.budget && `、予算 ${latest.budget}名`}です。</p>
                           <button type="button" onClick={() => setValues((prev) => putStudents(prev, studentValues(latest)))}>
-                            この人数を入れる
+                            この数字を入れる
                           </button>
                         </>
                       )}
