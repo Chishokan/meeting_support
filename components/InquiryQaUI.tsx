@@ -1,5 +1,6 @@
 'use client';
 
+import PageHelp from '@/components/PageHelp';
 import { useEffect, useRef, useState } from 'react';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
@@ -127,7 +128,7 @@ export default function InquiryQaUI({ name, campus }: { name: string; campus: st
     <div className="iqa-page">
       <div className="page-head">
         <h1>問い合わせQA</h1>
-        <p>小中等部「問合せ管理」シートの内容に、AIが答えます（{campus} / {name} さん）。</p>
+        <PageHelp>小中等部「問合せ管理」シートの内容に、AIが答えます。</PageHelp>
       </div>
 
       {stats && !stats.ok && (

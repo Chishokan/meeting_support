@@ -1,5 +1,6 @@
 'use client';
 
+import PageHelp from '@/components/PageHelp';
 import { useState } from 'react';
 
 const PROMPT = '本日の全体会議の感想、気付き、やると決めたことを書いてください。';
@@ -43,7 +44,7 @@ export default function MeetingReviewUI({ name, campus }: { name: string; campus
     <div className="review">
       <div className="page-head">
         <h1>全体会議振り返り</h1>
-        <p>{campus}／{name} さん。全体会議の振り返りを書いて送信します。</p>
+        <PageHelp>全体会議の振り返りを書いて送信します。</PageHelp>
       </div>
 
       <div className="review-body">

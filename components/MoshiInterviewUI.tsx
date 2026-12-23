@@ -62,7 +62,7 @@ export default function MoshiInterviewUI({ name }: { name: string }) {
     return () => { window.removeEventListener('keydown', h); document.body.classList.remove('ms-focus'); };
   }, [big]);
 
-  const head = <PageHead title="成績管理｜面談（個人成績）" desc="生徒を1人選んで、面談で見せる画面を出します。「大きく表示」でほかの生徒の名前を隠せます。本番レベル模試と県一斉模試を切り替えられます。" name={name} />;
+  const head = <PageHead title="成績管理｜面談（個人成績）" desc="生徒を1人選んで、面談で見せる画面を出します。「大きく表示」でほかの生徒の名前を隠せます。本番レベル模試と県一斉模試を切り替えられます。" />;
   if (state.status !== 'ready') {
     return <div className="ms">{head}<div className="ms-body"><StateNote state={state} onRetry={reload} /></div></div>;
   }

@@ -12,6 +12,7 @@ type NavGroup = { title?: string; items: NavItem[] };
 // 会議DXの基本は「部門会議」（事前共有 → 録音 → 議事録 → 次回の事前共有）なので、
 // ダッシュボードのすぐ下に置く。全体会議で使うものは見出しの下にまとめる。
 // 「ご意見・不具合の報告」はヘルプデスク（総合メニューのアプリ・/helpdesk）へ移した。要項QAはなくした（智翔館AIで聞ける）。
+// desc はマウスを乗せたときにだけ出す（メニューには名前だけを並べる）。
 // ★hidden: true はメニューに出さないだけで、画面は URL で開ける。戻すときは hidden を外す。
 // ★depts を付けた項目は、その部門でログインした人にだけ出す（項目が1つも出ない見出しは見出しごと出さない）。
 const MEETING_NAV: NavGroup[] = [
@@ -75,9 +76,9 @@ const SEISEKI_NAV: NavGroup[] = [
 
 export type SidebarApp = 'meeting' | 'seiseki';
 
-const APPS: Record<SidebarApp, { nav: NavGroup[]; title: string; sub: string }> = {
-  meeting: { nav: MEETING_NAV, title: '智翔館 会議DX', sub: '会議事前準備アシスタント' },
-  seiseki: { nav: SEISEKI_NAV, title: '智翔館 成績管理', sub: '模試の成績入力・成績表・面談' },
+const APPS: Record<SidebarApp, { nav: NavGroup[]; title: string }> = {
+  meeting: { nav: MEETING_NAV, title: '智翔館 会議DX' },
+  seiseki: { nav: SEISEKI_NAV, title: '智翔館 成績管理' },
 };
 
 // 前方一致だけだと、頭が同じ別の画面（/report と /report-xxx など）までアクティブになるので、
@@ -89,7 +90,7 @@ function isActive(pathname: string | null, href: string, exact = false): boolean
 
 export default function Sidebar({ name, campus, app = 'meeting' }: { name: string; campus: string; app?: SidebarApp }) {
   const pathname = usePathname();
-  const { nav, title, sub } = APPS[app];
+  const { nav, title } = APPS[app];
   const [open, setOpen] = useState(false);
 
   async function logout() {
@@ -119,7 +120,6 @@ export default function Sidebar({ name, campus, app = 'meeting' }: { name: strin
         <div className="sidebar-brand">
           <Link href="/" className="sidebar-back" onClick={() => setOpen(false)}>← メニューへ</Link>
           <div className="brand-title">{title}</div>
-          <div className="brand-sub">{sub}</div>
         </div>
 
         <nav className="sidebar-nav">
@@ -134,13 +134,13 @@ export default function Sidebar({ name, campus, app = 'meeting' }: { name: strin
                     href={n.href}
                     className={`nav-item ${active ? 'active' : ''} ${n.soon ? 'soon' : ''}`}
                     onClick={() => setOpen(false)}
+                    title={n.desc}
                   >
                     <span className="nav-body">
                       <span className="nav-label">
                         {n.label}
                         {n.soon && <span className="nav-badge">準備中</span>}
                       </span>
-                      {n.desc && <span className="nav-desc">{n.desc}</span>}
                     </span>
                   </Link>
                 );

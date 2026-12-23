@@ -4,6 +4,7 @@
 // 個人成績表（A4 横の帳票）は components/MoshiReportSheet.tsx。
 // 計算は lib/moshi/model.ts、志望校の名前は lib/moshi/schools.ts。
 
+import PageHelp from '@/components/PageHelp';
 import { SkTable } from '@/components/Skeleton';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -294,11 +295,11 @@ export function StateNote({ state, onRetry }: { state: MoshiState; onRetry: () =
   return null;
 }
 
-export function PageHead({ title, desc, name }: { title: string; desc: string; name: string }) {
+export function PageHead({ title, desc }: { title: string; desc: string }) {
   return (
     <div className="page-head ms-noprint">
       <h1>{title}</h1>
-      <p>{desc}<span className="ms-who">（{name} さん）</span></p>
+      <PageHelp>{desc}</PageHelp>
     </div>
   );
 }

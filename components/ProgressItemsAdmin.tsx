@@ -1,5 +1,6 @@
 'use client';
 
+import PageHelp from '@/components/PageHelp';
 import { SkList } from '@/components/Skeleton';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -86,11 +87,11 @@ export default function ProgressItemsAdmin() {
     <div className="items-admin">
       <div className="page-head">
         <h1>中間報告の定例項目</h1>
-        <p>
+        <PageHelp>
           部門ごとに、中間報告でAIが尋ねる項目を編集できます（管理部門のみ）。1行に1項目。
           ここに書いた項目が、この順番・この表記のまま「〇〇についての報告をお願いします。」と1つずつ聞かれます。
           「会議で決議した事項の進捗」も聞きたい場合は、1行目に書いてください（自動では追加されません）。
-        </p>
+        </PageHelp>
         <Link className="doc-link" href="/progress">← 中間報告へ戻る</Link>
       </div>
 

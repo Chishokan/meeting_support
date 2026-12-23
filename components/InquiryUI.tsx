@@ -1,5 +1,6 @@
 'use client';
 
+import PageHelp from '@/components/PageHelp';
 import { SkList } from '@/components/Skeleton';
 import { useEffect, useState } from 'react';
 
@@ -212,7 +213,7 @@ export default function InquiryUI({ name, campus }: { name: string; campus: stri
     <div className="inquiry">
       <div className="page-head">
         <h1>ご意見・不具合の報告</h1>
-        <p>不具合の報告・改善要望・質問などをお寄せください（{campus}／{name} さん）。テスト運用中のご協力に感謝します。</p>
+        <PageHelp>不具合の報告・改善要望・質問などをお寄せください。</PageHelp>
       </div>
 
       <div className="inq-body">

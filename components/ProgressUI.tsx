@@ -1,5 +1,6 @@
 'use client';
 
+import PageHelp from '@/components/PageHelp';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { sanitizeHistory, stripRoleBleed } from '@/lib/core/sanitize';
@@ -177,7 +178,7 @@ export default function ProgressUI({ name, campus, isAdmin = false }: { name: st
     <>
       <div className="page-head">
         <h1>中間報告</h1>
-        <p>会議で決議した事項の進捗を、締切日までにAIとの対話で報告します。最後に「報告完了」と送ると事前共有ドキュメントへ自動転記します。</p>
+        <PageHelp>会議で決議した事項の進捗を、締切日までにAIとの対話で報告します。最後に「報告完了」と送ると事前共有ドキュメントへ自動転記します。</PageHelp>
         {isAdmin && (
           <Link className="doc-link" href="/progress/settings">定例項目を編集</Link>
         )}

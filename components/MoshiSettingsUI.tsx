@@ -239,7 +239,7 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
   if (state.status !== 'ready') {
     return (
       <div className="ms">
-        <PageHead title="本番レベル模試｜模試の設定" desc="回ごとの配点・分野・受験票の時間割を決めます。" name={name} />
+        <PageHead title="本番レベル模試｜模試の設定" desc="回ごとの配点・分野・受験票の時間割を決めます。" />
         <div className="ms-body"><StateNote state={state} onRetry={reload} /></div>
       </div>
     );
@@ -249,7 +249,7 @@ export default function MoshiSettingsUI({ name }: { name: string }) {
 
   return (
     <div className="ms">
-      <PageHead title="本番レベル模試｜模試の設定" desc="回ごとの配点・分野・受験票の時間割を決めます。新しい回は前の回をもとに作れます。" name={name} />
+      <PageHead title="本番レベル模試｜模試の設定" desc="回ごとの配点・分野・受験票の時間割を決めます。新しい回は前の回をもとに作れます。" />
       <div className="ms-body ms-settings">
         <aside className="ms-exam-list">
           <button type="button" className={`ms-exam-item new${selected === 'new' ? ' on' : ''}`} onClick={() => open('new')}>＋ 新しい回を作る</button>

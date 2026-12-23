@@ -3,6 +3,7 @@
 // AI壁打ち。校舎と項目を選ぶ → 評価の要点を見る → AI と会話する → 行動計画の案を作る →
 // 秋～冬行動計画に書き込む／Word ファイルにする、を1画面で行う。会話はこの画面の中だけ（保存しない）。
 
+import PageHelp from '@/components/PageHelp';
 import { useEffect, useRef, useState } from 'react';
 import {
   COACH_DEPT, COACH_SCHOOLS, itemOptions, PLAN_KINDS,
@@ -202,7 +203,7 @@ export default function TaskCoachUI({ name, campus }: { name: string; campus: st
     <div className="coach">
       <div className="page-head">
         <h1>AI壁打ち</h1>
-        <p>{campus}／{name} さん。重要タスク評価をもとに、次の行動を AI と一緒に考えます。決まった行動は秋～冬行動計画に書き込めます。</p>
+        <PageHelp>重要タスク評価をもとに、次の行動を AI と一緒に考えます。決まった行動は秋～冬行動計画に書き込めます。</PageHelp>
       </div>
 
       <div className="coach-body">
