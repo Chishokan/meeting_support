@@ -1,3 +1,4 @@
+import PageHelp from '@/components/PageHelp';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/core/auth';
 import ManualBrowser from '@/components/ManualBrowser';
@@ -11,7 +12,7 @@ export default function HelpdeskManualPage() {
     <div className="manuals">
       <div className="page-head">
         <h1>マニュアル</h1>
-        <p>アプリの使い方の資料です。PDFは［ダウンロード］で保存できます。動画はこの画面で再生できます。目次か検索で探してください。</p>
+        <PageHelp>アプリの使い方の資料です。PDFは［ダウンロード］で保存できます。動画はこの画面で再生できます。目次か検索で探してください。</PageHelp>
       </div>
 
       <ManualBrowser />

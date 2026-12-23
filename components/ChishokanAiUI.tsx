@@ -12,6 +12,7 @@
 // 作業の手順書：「よく使う作業」ボタン（knowledge/05_作業/ から作る）で選ぶと、手順書と資料を AI に先に渡す。
 // AI が ```選択肢 で聞き返したら、ボタンで答えられる。回答には 👍👎 を付けられる（会話ログに残る）。
 
+import PageHelp from '@/components/PageHelp';
 import { useEffect, useRef, useState } from 'react';
 import AiMarkdown, { CopyButton } from '@/components/AiMarkdown';
 import AiContextPanel, { type PinDraft, type PinProposalView, type SavedView } from '@/components/AiContextPanel';
@@ -1003,7 +1004,7 @@ export default function ChishokanAiUI({ name, campus, helpdesk = true }: { name:
     <div className="iqa-page ai-has-panel">
       <div className="page-head">
         <h1>智翔館AI</h1>
-        <p>社内の資料をもとに答えます。資料づくりや文章の手直しにも使えます。</p>
+        <PageHelp>社内の資料をもとに答えます。資料づくりや文章の手直しにも使えます。</PageHelp>
         {imageNotice && <p className="ai-notice ai-head-notice">🛠 {imageNotice}</p>}
         <div className="ai-head-links">
           <details className="ai-about">

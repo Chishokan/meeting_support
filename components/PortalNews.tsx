@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { SkLines } from '@/components/Skeleton';
 import { dbErrorText } from '@/lib/core/dbError';
-import { NEWS_DAYS, VIDEO_NEWS_DAYS, isNewItem, jstToday, newsDate, type NewsItem, type NewsKind } from '@/lib/portalNews';
+import { NEWS_DAYS, VIDEO_NEWS_DAYS, jstToday, newsDate, type NewsItem, type NewsKind } from '@/lib/portalNews';
 
 const TAG: Record<NewsKind, string> = {
   minutes: '議事録',
@@ -68,7 +68,6 @@ export default function PortalNews() {
   }, [load]);
 
   const ok = state.status === 'ok' ? state : null;
-  const count = ok ? ok.items.length : 0;
   const videos = ok ? ok.items.filter((it) => it.kind === 'video') : [];
 
   function failText(j: { error?: string; reason?: string; code?: string; message?: string } | null): string {
@@ -135,8 +134,6 @@ export default function PortalNews() {
     <section className="portal-news" aria-labelledby="portal-news-title">
       <div className="portal-news-head">
         <h2 id="portal-news-title">新着のお知らせ</h2>
-        {count > 0 && <span className="portal-news-count">{count}件</span>}
-        {count > 4 && <span className="portal-news-hint">枠の中をスクロールすると続きが見られます</span>}
         {ok?.canPostVideo && (
           <button type="button" className="portal-news-add" onClick={openForm} aria-expanded={formOpen}>
             {formOpen ? '閉じる' : '＋ 動画を載せる'}
@@ -200,20 +197,18 @@ export default function PortalNews() {
             // 枠の中だけスクロールする。キーボードでもスクロールできるよう tabIndex を付ける。
             <ul className="portal-news-list" tabIndex={0} aria-label="新着のお知らせの一覧">
               {ok.items.map((it) => {
-                const isNew = isNewItem(it, ok.today);
                 const full = [it.campus, it.text, it.note, it.by && `（${it.by}）`].filter(Boolean).join(' ');
-                const cls = `portal-news-item k-${it.kind}${it.urgent ? ' urgent' : ''}`;
+                const cls = `portal-news-item${it.urgent ? ' urgent' : ''}`;
                 const body = (
                   <>
                     <span className="news-date">{it.urgent ? it.flag ?? '期限' : newsDate(it.at)}</span>
-                    <span className={`news-tag k-${it.kind}`}>{TAG[it.kind] ?? it.kind}</span>
+                    <span className="news-tag">{TAG[it.kind] ?? it.kind}</span>
                     <span className="news-body">
                       {it.campus && <b className="news-campus">{it.campus}</b>}
                       <span className="news-text">{it.text}</span>
                       {it.note && <span className="news-note">{it.note}</span>}
                       {it.by && <span className="news-by">（{it.by}）</span>}
                     </span>
-                    {isNew && <span className="news-new">NEW</span>}
                   </>
                 );
                 return (

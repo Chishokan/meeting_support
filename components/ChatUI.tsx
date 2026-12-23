@@ -1,5 +1,6 @@
 'use client';
 
+import PageHelp from '@/components/PageHelp';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { sanitizeHistory, stripRoleBleed } from '@/lib/core/sanitize';
@@ -346,7 +347,7 @@ export default function ChatUI({ name, campus }: { name: string; campus: string 
     <>
       <div className="page-head chat-head">
         <h1>{view.title}</h1>
-        <p>{view.desc}</p>
+        <PageHelp>{view.desc}</PageHelp>
         <div className="mode-switch">
           {MODES.map((m) => (
             <button

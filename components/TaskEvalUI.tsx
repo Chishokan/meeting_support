@@ -3,6 +3,7 @@
 // 重要タスク評価のダウンロード（小中等部）。週ごとに、評価の A4版（PDF）を保存できる。
 // 一覧と中身はサーバ（/api/task-eval・/api/task-eval/download）が評価フォルダから読む。
 
+import PageHelp from '@/components/PageHelp';
 import { useEffect, useState } from 'react';
 import { TASK_EVAL_DEPT, type EvalWeek } from '@/lib/taskEval';
 
@@ -79,7 +80,7 @@ export default function TaskEvalUI({ name, campus, allowed }: { name: string; ca
     <div className="task">
       <div className="page-head">
         <h1>重要タスク評価</h1>
-        <p>{campus}／{name} さん。毎週の重要タスク評価（A4版の PDF）を保存できます。</p>
+        <PageHelp>毎週の重要タスク評価（A4版の PDF）を保存できます。</PageHelp>
       </div>
 
       <div className="task-body">

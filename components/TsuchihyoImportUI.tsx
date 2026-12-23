@@ -261,7 +261,7 @@ export default function TsuchihyoImportUI({ name }: { name: string }) {
 
   return (
     <div className="ms">
-      <PageHead title="通知表｜取り込み" desc="生徒・保護者が送った通知表を確かめて確定します。手元の写真の取り込みもここで行います。" name={name} />
+      <PageHead title="通知表｜取り込み" desc="生徒・保護者が送った通知表を確かめて確定します。手元の写真の取り込みもここで行います。" />
       <div className="ms-body">
         <TsuStateNote state={state} onRetry={reload} />
         {state.status === 'ready' ? (

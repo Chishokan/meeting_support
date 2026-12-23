@@ -1,3 +1,4 @@
+import PageHelp from '@/components/PageHelp';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/core/auth';
 import { ADMIN_CAMPUS } from '@/lib/core/staff';
@@ -15,7 +16,7 @@ export default function HelpdeskTrainingStatusPage() {
     <div className="manuals">
       <div className="page-head">
         <h1>受講状況</h1>
-        <p>研修の進み具合と、提出されたリフレクションです。［リフレクションを見る］で中身を開きます。</p>
+        <PageHelp>研修の進み具合と、提出されたリフレクションです。［リフレクションを見る］で中身を開きます。</PageHelp>
       </div>
 
       <TrainingStatus />

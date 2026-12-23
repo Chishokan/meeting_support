@@ -412,7 +412,7 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
   if (state.status !== 'ready' || !exams.length || !exam) {
     return (
       <div className="ms">
-        <PageHead title={pageTitle} desc="大問ごとの得点を入れます。入れると自動で保存します。" name={name} />
+        <PageHead title={pageTitle} desc="大問ごとの得点を入れます。入れると自動で保存します。" />
         <div className="ms-body">
           {juniorBar}
           {notice && <p className="ms-notice ms-noprint" onClick={() => setNotice('')}>{notice}<small>（押すと消えます）</small></p>}
@@ -438,7 +438,7 @@ export default function MoshiEntryUI({ name, junior = false }: { name: string; j
 
   return (
     <div className="ms">
-      <PageHead title={pageTitle} desc="大問ごとの得点を入れます。Enter で下へ、Tab で右へ進みます。入れると自動で保存します。" name={name} />
+      <PageHead title={pageTitle} desc="大問ごとの得点を入れます。Enter で下へ、Tab で右へ進みます。入れると自動で保存します。" />
       <div className="ms-body">
         {juniorBar}
         <ExamCampusBar exams={exams} examId={examId} campus={campus} onExam={pickExam} onCampus={pickCampus} allowAll={false}>

@@ -1,3 +1,4 @@
+import PageHelp from '@/components/PageHelp';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/core/auth';
 import TrainingBrowser from '@/components/TrainingBrowser';
@@ -12,7 +13,7 @@ export default function HelpdeskTrainingPage() {
     <div className="manuals">
       <div className="page-head">
         <h1>研修</h1>
-        <p>研修の動画と資料です。動画はこの画面で再生できます。資料は［資料を開く］で Google ドキュメントなどが別の画面で開きます。目次か検索で探してください。</p>
+        <PageHelp>研修の動画と資料です。動画はこの画面で再生できます。資料は［資料を開く］で Google ドキュメントなどが別の画面で開きます。目次か検索で探してください。</PageHelp>
       </div>
 
       <TrainingBrowser />

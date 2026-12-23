@@ -89,7 +89,7 @@ export default function TsuchihyoListUI({ name }: { name: string }) {
 
   return (
     <div className="ms">
-      <PageHead title="通知表｜一覧" desc="生徒ごとの9教科の評定と提出状況です。空欄の生徒は、まだ通知表が出ていません。" name={name} />
+      <PageHead title="通知表｜一覧" desc="生徒ごとの9教科の評定と提出状況です。空欄の生徒は、まだ通知表が出ていません。" />
       <div className="ms-body">
         <TsuStateNote state={state} onRetry={reload} />
         {state.status === 'ready' ? (

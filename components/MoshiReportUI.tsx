@@ -39,7 +39,7 @@ export default function MoshiReportUI({ name }: { name: string }) {
   const kenList = useMemo(() => kenExams(kenitsu), [kenitsu]);
   const hasHonban = useMemo(() => hasHonbanScores(results), [results]);
   const { kind, pickKind, kenExam, pickKen } = useKind(hasHonban, kenList);
-  const head = <PageHead title="成績管理｜成績表・順位表" desc="順位表・平均点・個人成績表（1人1枚）を画面で見て、印刷やCSVで出します。本番レベル模試と県一斉模試を切り替えられます。" name={name} />;
+  const head = <PageHead title="成績管理｜成績表・順位表" desc="順位表・平均点・個人成績表（1人1枚）を画面で見て、印刷やCSVで出します。本番レベル模試と県一斉模試を切り替えられます。" />;
 
   if (state.status !== 'ready') {
     return <div className="ms">{head}<div className="ms-body"><StateNote state={state} onRetry={reload} /></div></div>;

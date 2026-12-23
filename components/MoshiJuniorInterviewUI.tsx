@@ -59,7 +59,7 @@ export default function MoshiJuniorInterviewUI({ name }: { name: string }) {
     return () => { window.removeEventListener('keydown', h); document.body.classList.remove('ms-focus'); };
   }, [big]);
 
-  const head = <PageHead title="特待生選抜テスト（中1・中2）｜面談" desc="生徒を1人選んで、面談で見せる画面を出します。「大きく表示」でほかの生徒の名前を隠せます。" name={name} />;
+  const head = <PageHead title="特待生選抜テスト（中1・中2）｜面談" desc="生徒を1人選んで、面談で見せる画面を出します。「大きく表示」でほかの生徒の名前を隠せます。" />;
   const gradeBar = (
     <div className="ms-toolbar ms-noprint ms-junior-bar">
       <GradeSeg grade={grade} onGrade={pickGrade} />
