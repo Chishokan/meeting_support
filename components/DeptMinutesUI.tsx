@@ -1,9 +1,10 @@
 'use client';
 
+import PageHelp from '@/components/PageHelp';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SEGMENT_SECONDS, fmtDuration, splitAudioFile } from '@/lib/audioChunk';
 import { templateOutline } from '@/lib/deptMinutesTemplate';
-import { extractDecisions, extractMinutes, extractSection, summarizeSection } from '@/lib/deptMinutesParse';
+import { extractMinutes, extractSection, summarizeSection } from '@/lib/deptMinutesParse';
 import MinutesDetail from '@/components/MinutesDetail';
 import PreshareDetail from '@/components/PreshareDetail';
 import PreshareList from '@/components/PreshareList';
@@ -1138,10 +1139,10 @@ export default function DeptMinutesUI({ name, campus }: { name: string; campus: 
     <div className="dm">
       <div className="page-head">
         <h1>部門会議</h1>
-        <p>
-          {campus}／{name} さん。会議の前に議題を事前共有し、会議を録音して議事録にまとめ、
-          その議事録から次回の事前共有をつくります。保存した決定事項は全部門で見られます。
-        </p>
+        <PageHelp>
+          会議の前に議題を事前共有し、会議を録音して議事録にまとめ、その議事録から次回の事前共有をつくります。
+          保存した決定事項は全部門で見られます。
+        </PageHelp>
         {/* 部門会議のループ。押すとその手順へ移る。 */}
         <ol className="dm-loop" aria-label="部門会議の流れ">
           <li><a href="#dm-step-1">1 事前共有</a></li>
@@ -1167,11 +1168,10 @@ export default function DeptMinutesUI({ name, campus }: { name: string; campus: 
               </strong>
               <span>
                 {hasWork
-                  ? '別の会議を始めるときは、先に「新しい会議を始める」を押してください。'
-                    + '会議情報・文字起こし・議事録をすべて消して、まっさらな状態にします。'
+                  ? '別の会議を始めるときは、先に「新しい会議を始める」を押してください。会議情報・文字起こし・議事録はすべて消えます。'
                   : hasInput
-                    ? 'この会議の続きは、下の手順から進めてください。別の会議を始めるときは「新しい会議を始める」を押してください。'
-                    : '新しい会議の状態です。このまま下の「1 会議の情報・事前共有」から入力してください。'}
+                    ? '別の会議を始めるときは「新しい会議を始める」を押してください。'
+                    : '下の「1 会議の情報・事前共有」から入力してください。'}
               </span>
             </div>
             <button className="dm-start-btn" onClick={reset} disabled={generating || saving || recording}>
@@ -1243,10 +1243,7 @@ export default function DeptMinutesUI({ name, campus }: { name: string; campus: 
               </div>
             )}
             <p className="dm-hint">
-              入れておくと、「予定どおり進んだか」「話し合えなかった議題はどれか」まで議事録に出ます。
-              レジュメを貼った場合は、その見出しをそのまま議題名に使います。
-              なお、レジュメに書いてあるだけで会議で触れられなかった内容が、
-              決まったことのように議事録に載ることはありません。
+              議題を入れておくと、話し合えなかった議題まで議事録に出ます。
             </p>
 
             {/* 会議の前に手順1の内容を全部門へ出しておく。出席者はダッシュボードで
@@ -1707,7 +1704,6 @@ export default function DeptMinutesUI({ name, campus }: { name: string; campus: 
                 <ul className="dm-meet-list">
                   {shownMeetings.slice(0, 40).map((m, i) => {
                     const agenda = summarizeSection(extractSection(m.minutes, '議題') || m.agenda, 3);
-                    const decCount = extractDecisions(m.minutes).length;
                     return (
                       <li key={`${m.ts}-${i}`}>
                         <div className="dm-meet-head">
@@ -1721,9 +1717,7 @@ export default function DeptMinutesUI({ name, campus }: { name: string; campus: 
                           </ul>
                         )}
                         <div className="dm-meet-foot">
-                          <span className="dm-meet-count">
-                            決定 {decCount} 件{m.user && ` ／ ${m.user}`}
-                          </span>
+                          <span className="dm-meet-count">{m.user}</span>
                           <button className="dm-detail" onClick={() => setOpenMeeting(m)}>詳細</button>
                         </div>
                       </li>

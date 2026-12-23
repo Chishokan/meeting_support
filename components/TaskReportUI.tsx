@@ -3,6 +3,7 @@
 // 重要タスク報告（小中等部の週次）。対象週・校舎を選び、設問（マイルストーンのための改善・工夫）に答えて送る。
 // 設問の文言は lib/taskReport.ts の QUESTIONS にある。
 
+import PageHelp from '@/components/PageHelp';
 import { useState, type FormEvent } from 'react';
 import { MAX_TEXT_LENGTH, QUESTIONS, TASK_REPORT_DEPT, type TaskAnswers, type WeekOption } from '@/lib/taskReport';
 
@@ -70,7 +71,7 @@ export default function TaskReportUI({
     <div className="task">
       <div className="page-head">
         <h1>重要タスク報告</h1>
-        <p>{campus}／{name} さん。毎週、マイルストーンの進み具合と、そのために実行した改善・工夫を報告します。</p>
+        <PageHelp>毎週、マイルストーンの進み具合と、そのために実行した改善・工夫を報告します。</PageHelp>
       </div>
 
       <div className="task-body">

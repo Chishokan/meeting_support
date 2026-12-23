@@ -42,7 +42,7 @@ export default function MoshiTicketUI({ name }: { name: string }) {
   if (state.status !== 'ready' || !exams.length || !exam) {
     return (
       <div className="ms">
-        <PageHead title="本番レベル模試｜受験票" desc="名簿の生徒の受験票を印刷します。" name={name} />
+        <PageHead title="本番レベル模試｜受験票" desc="名簿の生徒の受験票を印刷します。" />
         <div className="ms-body"><StateNote state={state} onRetry={reload} /></div>
       </div>
     );
@@ -64,7 +64,7 @@ export default function MoshiTicketUI({ name }: { name: string }) {
 
   return (
     <div className="ms">
-      <PageHead title="本番レベル模試｜受験票" desc="名簿の生徒の受験票を、A4 に2人分か4人分ずつ並べて印刷します（切り取り線つき）。" name={name} />
+      <PageHead title="本番レベル模試｜受験票" desc="名簿の生徒の受験票を、A4 に2人分か4人分ずつ並べて印刷します（切り取り線つき）。" />
       <div className="ms-body">
         <ExamCampusBar exams={exams} examId={examId} campus={campus} onExam={pickExam} onCampus={pickCampus} allowAll />
         <div className="ms-toolbar ms-noprint">

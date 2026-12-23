@@ -41,7 +41,7 @@ export default function MoshiImportUI({ name }: { name: string }) {
   if (state.status !== 'ready') {
     return (
       <div className="ms">
-        <PageHead title="本番レベル模試｜県一斉模試の取り込み" desc="県一斉模試の成績と名簿を、別々に取り込みます。" name={name} />
+        <PageHead title="本番レベル模試｜県一斉模試の取り込み" desc="県一斉模試の成績と名簿を、別々に取り込みます。" />
         <div className="ms-body"><StateNote state={state} onRetry={reload} /></div>
       </div>
     );
@@ -52,7 +52,7 @@ export default function MoshiImportUI({ name }: { name: string }) {
       <PageHead
         title="本番レベル模試｜県一斉模試の取り込み"
         desc="長崎県一斉模試の集計結果から、智翔館の中等部の生徒の分を取り込みます。成績と名簿は別々に取り込み、校舎＋受験番号で結び付けます。"
-        name={name}
+       
       />
       <div className="ms-body ms-import">
         <p className="ms-notice warn">

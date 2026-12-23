@@ -34,7 +34,7 @@ export default function MoshiJuniorReportUI({ name }: { name: string }) {
     <PageHead
       title="特待生選抜テスト（中1・中2）｜成績表・順位表"
       desc="中1・中2の順位表・平均点・個人成績表（1人1枚）を画面で見て、印刷やCSVで出します。"
-      name={name}
+     
     />
   );
   const gradeBar = (

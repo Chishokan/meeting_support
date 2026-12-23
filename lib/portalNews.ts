@@ -31,8 +31,6 @@ export type NewsItem = {
 export const NEWS_DAYS = 14;
 /** お知らせの最大件数（枠の中はスクロールで見る）。 */
 export const NEWS_MAX = 30;
-/** 「NEW」を付ける日数（0＝今日だけ、1＝今日と昨日）。 */
-export const NEWS_NEW_DAYS = 1;
 
 /** 月次の数値の入力期限の、何日前からお知らせを出すか（期限はその月の月末）。 */
 export const NUMBERS_NOTICE_DAYS = 3;
@@ -93,13 +91,6 @@ export function dayDiff(a: string, b: string): number {
 export function newsDate(at: string): string {
   const m = at.match(/^\d{4}-(\d{2})-(\d{2})/);
   return m ? `${Number(m[1])}/${Number(m[2])}` : '';
-}
-
-/** 「NEW」を付けるか（今日・昨日のもの。期限のお知らせには付けない）。 */
-export function isNewItem(item: NewsItem, today: string, days = NEWS_NEW_DAYS): boolean {
-  if (item.urgent || !item.at) return false;
-  const diff = dayDiff(item.at, today);
-  return diff >= 0 && diff <= days;
 }
 
 // 開催日時をお知らせ向けに短くする（先頭の年を落とす）。「2026/9/10 18:00〜」→「9/10 18:00〜」

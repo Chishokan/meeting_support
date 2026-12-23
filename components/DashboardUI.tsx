@@ -21,7 +21,7 @@ import PreshareDetail from '@/components/PreshareDetail';
 import PreshareList from '@/components/PreshareList';
 import { localDay, upcomingPreshares, whenLabel, type PreshareRow } from '@/lib/deptMinutesPreshare';
 import ProgressDetail from '@/components/ProgressDetail';
-import { extractDecisions, extractSection, summarizeSection } from '@/lib/deptMinutesParse';
+import { extractSection, summarizeSection } from '@/lib/deptMinutesParse';
 import type { ProgressEntry } from '@/lib/progressPrompt';
 import type { SuccessRow } from '@/app/api/success/route';
 import type { MinutesRow } from '@/app/api/dept-minutes/list/route';
@@ -271,7 +271,6 @@ export default function DashboardUI({
         <ul className="dm-meet-list">
           {minutes.slice(0, MAX_SHOWN_MINUTES).map((m, i) => {
             const agenda = summarizeSection(extractSection(m.minutes, '議題') || m.agenda, 2);
-            const decCount = extractDecisions(m.minutes).length;
             return (
               <li key={`${m.ts}-${i}`}>
                 <div className="dm-meet-head">
@@ -285,9 +284,7 @@ export default function DashboardUI({
                   </ul>
                 )}
                 <div className="dm-meet-foot">
-                  <span className="dm-meet-count">
-                    決定 {decCount} 件{m.user && ` ／ ${m.user}`}
-                  </span>
+                  <span className="dm-meet-count">{m.user}</span>
                   <button className="dm-detail" onClick={() => setOpenMinutes(m)}>詳細</button>
                 </div>
               </li>
@@ -528,10 +525,6 @@ export default function DashboardUI({
       <div className="dash">
         <div className="page-head">
           <h1>ダッシュボード</h1>
-          <p>
-            {campus}／{name} さん、おつかれさまです。
-            これからの部門会議の議題（事前共有）・直近の議事録・要項とスケジュールのカレンダーをまとめます。
-          </p>
         </div>
 
         {note && <p className="dash-note">{note}</p>}

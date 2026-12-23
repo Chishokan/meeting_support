@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canPostVideo,
-  isNewItem,
   jstStamp,
   jstToday,
   minutesNews,
@@ -119,13 +118,8 @@ test('sortNews：期限のお知らせが先、あとは新しい順', () => {
   assert.equal(sortNews([mk('a', '1'), mk('b', '2'), mk('c', '3')], 2).length, 2);
 });
 
-test('newsDate・isNewItem：日付の表示と NEW の印（今日・昨日）', () => {
+test('newsDate：日付の表示', () => {
   assert.equal(newsDate('2026-09-03 10:00'), '9/3');
-  const mk = (at: string, urgent = false): NewsItem => ({ key: at, kind: 'minutes', at, campus: '', text: '', href: '/', urgent });
-  assert.equal(isNewItem(mk('2026-11-30 08:00'), '2026-11-30'), true);
-  assert.equal(isNewItem(mk('2026-11-29 08:00'), '2026-11-30'), true);
-  assert.equal(isNewItem(mk('2026-11-28 08:00'), '2026-11-30'), false);
-  assert.equal(isNewItem(mk('2026-11-30 23:59', true), '2026-11-30'), false);
 });
 
 test('monpaiNews：実績の未入力（地区ごとの件数）と、当月の計画が無い地区', () => {

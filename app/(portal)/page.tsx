@@ -19,7 +19,7 @@ export default function PortalPage() {
   return (
     <div className="portal">
       {showNews && <PortalNews />}
-      <h1 className="portal-title">使うアプリを選んでください</h1>
+      <h1 className="portal-title">アプリ</h1>
       <div className="portal-grid">
         {apps.map((a) => {
           const allowed = !a.canUse || a.canUse(campus, name, s?.role);
