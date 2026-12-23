@@ -43,6 +43,10 @@ export default function RecruitChatTryPage({ searchParams }: { searchParams: { p
       <p style={{ fontSize: 13, color: '#6b7783' }}>
         会話をはじめからやり直すときは、このタブを閉じて開き直してください（会話はタブを閉じるまで残ります）。
       </p>
+      <h2 style={{ fontSize: 16, margin: '24px 0 8px' }}>ショウに教える</h2>
+      <p style={{ fontSize: 14, margin: 0 }}>
+        資料に無くて答えられなかった質問に、人事が答えを教える画面：<a href="/recruit-chat/teach">/recruit-chat/teach</a>（社員のログインが必要）
+      </p>
       <Script src="/recruit-chat/widget.js" data-page={page} data-recruit-chat="" strategy="afterInteractive" />
     </main>
   );
