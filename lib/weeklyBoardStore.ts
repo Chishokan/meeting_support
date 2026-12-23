@@ -66,6 +66,20 @@ export async function previousBoardRows(dept: string, preshareId: string, day: s
   return prevId ? listBoardRows(String(prevId)) : [];
 }
 
+/** 同じ部門の、until（YYYY-MM-DD）までの会議の教室の行を新しい順に（数値報告の生徒数の初期値。直近10週ほど）。 */
+export async function recentCampusRows(dept: string, until: string): Promise<StoredRow[]> {
+  const { data, error } = await db()
+    .from(TABLE)
+    .select(COLS)
+    .eq('dept', dept)
+    .neq('campus', '')
+    .lte('meeting_day', until)
+    .order('meeting_day', { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => toRow(r as DbRow));
+}
+
 /**
  * 1行（部門の部分、または1教室）を書く。expectRev は読んだときの版数（0＝まだ行が無かった）。
  * その間に別の人が書いていたら null を返す（呼び出し元が読み直して重ね直す）。
