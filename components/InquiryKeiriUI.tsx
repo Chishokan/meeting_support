@@ -385,11 +385,15 @@ function DetailPanel({ row, saving, message, messageErr, onClose, onSave, userNa
     ...fromForm.filter((i) => !SHOWN_ABOVE.includes(i.label)).map((i): [string, string] => [i.label, i.value]),
     ['お問い合わせ内容', formItem('お問い合わせ内容')],
   ];
+  const blank = row.found ? '（未登録）' : ''; // 台帳の行が無いときは出さない
   const person: [string, string][] = [
     ['校舎（台帳）', [row.campus, row.no ? `#${row.no}` : ''].filter(Boolean).join(' ')],
     ['学校名', row.school],
-    ['ふりがな', row.kana],
-    ['保護者名', [row.guardianName, row.guardianKana && `（${row.guardianKana}）`].filter(Boolean).join('')],
+    // 氏名の4行は、grow へ書き写すときに抜けに気づけるよう、空でも行を出す
+    ['ふりがな', row.kana || blank],
+    ['生徒名', row.studentName || blank],
+    ['保護者ふりがな', row.guardianKana || blank],
+    ['保護者名', row.guardianName || blank],
     ['電話番号', row.phone],
     ['メールアドレス', row.email],
     ['郵便番号', row.postal],
