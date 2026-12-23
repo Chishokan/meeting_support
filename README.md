@@ -344,6 +344,19 @@ URL は **`/inquiry-board/keiri`**（ヘッダの「経理」タブ）。
 再デプロイするまでは、経理画面に「Apps Script がまだ申込履歴に対応していません」と出て、申込履歴には何も書かれない
 （台帳と HP フォームの取り込みは今までどおり動く。古い Apps Script へ新しい action を送らないよう、アプリ側で確かめている）。
 
+### 変更の申請（キャンセル・回数計算など）
+HP から届いた申込の変更を小中等部が申請し、経理が処理する画面。URL は **`/inquiry-board/henkou`**（ヘッダの「変更の申請」タブ）。
+対象は申込履歴にある申込＝外部生だけ。Grow で申し込む内部生の分は「通常講座・OP関連申請」スプレッドシートのまま。
+
+- 開ける人: 小中等部と管理部門。「処理済み」「差し戻し」「処理済みを取り消す」は管理部門だけ（API でも確かめる）
+- 画面: components/InquiryChangesUI.tsx（申請）／ components/InquiryKeiriUI.tsx の ChangeBox（経理の処理）
+- API: app/api/inquiry-board/changes/route.ts ／ 決まり・回数計算・入力の確かめ: lib/inquiry/changes.ts ／ 保存: lib/inquiry/changeStore.ts
+- 保存先: Supabase の inquiry_changes（supabase/migrations/0012_inquiry_changes.sql）。氏名・連絡先は持たず、申込の ID でつなぐ
+- 状態: 申請中 → 処理済み ／ 申請中 → 差し戻し →（直して）申請中 ／ 申請中・差し戻し → 取り下げ
+- 回数計算: ｛（税抜価格 − 教材費 − テスト代）÷ テストを除く日数 × 参加日数｝＋ 教材費 ＋ テスト代 → 1,000円単位に切り上げ × 1.1
+  （画面の入力は税込）
+- もとの申込（申込履歴・台帳）は書き換えない。ただし請求なしのキャンセルを処理済みにしたときだけ、経理の画面が続けて経理状況を「請求不要」にする
+
 ### HP フォームからの直接取り込み（WordPress → 台帳）
 WordPress の問い合わせフォームの送信先（Webhook）にこのアプリを指定すると、メールを介さず台帳に1件登録される。
 
