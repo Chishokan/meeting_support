@@ -9,6 +9,7 @@
 | 適性検査 | `migrations/0002_aptitude.sql`（v0.13.0〜）。Supabase 専用（スプレッドシートには置かない） |
 | 門配のスキマバイト募集 | `migrations/0009_monpai_sukima.sql`（応募者・応募・締め切り）。Supabase 専用。応募者の個人情報を持つので、1年で自動削除（/api/monpai/sukima/purge） |
 | ヘルプデスクの研修 | `migrations/0011_training.sql`（v1.57.0〜）。受講チェック（動画の再生した秒・資料を開いた）とリフレクション。Supabase 専用 |
+| 採用チャット（ショウが育つ） | `migrations/0012_recruit_chat.sql`（v1.61.0〜）。答えた数と、人事が教える質問・答え。Supabase 専用（無ければ、姿は「ひよこ」のまま・記録しないだけ） |
 | 問合せ管理 | 未移行（Apps Script） |
 | 会議DX | 本体は未移行（Apps Script）。事前共有の確認・Zoom 連携は `0004`〜`0007`、総合画面の「新着のお知らせ」の動画は `0008_portal_videos.sql` |
 

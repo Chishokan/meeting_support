@@ -3,6 +3,8 @@
 //          → AIの答えを文字のまま流して返す（text/plain のストリーム）。断るときは 4xx/5xx と、画面にそのまま出せる文
 //   OPTIONS … CORS の事前確認
 // 答えの元は lib/recruitChat/answerSource.md、答え方の決まりは lib/recruitChat/prompt.ts、入口の決まりは lib/recruitChat/guard.ts。
+// キャラクター「ショウ」が育つしくみ（答えた数で姿が変わる・人事が教えた答えを使う）は lib/recruitChat/growth.ts と store.ts。
+//   答える前の「これまでに答えた数」をヘッダ X-Sho-Answered で返す（窓が、この質問で姿が変わったかを知るため）。
 import Anthropic from '@anthropic-ai/sdk';
 import answerSource from '@/lib/recruitChat/answerSource.md';
 import { buildRecruitChatSystem, pageNote, REFUSALS } from '@/lib/recruitChat/prompt';
@@ -17,6 +19,8 @@ import {
   parseOrigins,
 } from '@/lib/recruitChat/guard';
 import { logInteraction } from '@/lib/core/log';
+import { growthNote, growthOf, isUnknownAnswer, lessonsText } from '@/lib/recruitChat/growth';
+import { countAnswered, recordAnswer, taughtLessons } from '@/lib/recruitChat/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,6 +47,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
     h['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
     h['Access-Control-Allow-Headers'] = 'Content-Type';
     h['Access-Control-Max-Age'] = '86400';
+    h['Access-Control-Expose-Headers'] = 'X-Sho-Answered';
   }
   return h;
 }
@@ -98,10 +103,19 @@ export async function POST(req: Request) {
   if (daily.count >= DAILY_MAX) return plain(REFUSALS.busy, 429, cors);
   daily.count += 1;
 
-  // 回答資料と決まりは毎回同じなので、キャッシュする（2回目からの読み込みが安くなる）。ページの一言はその後ろ。
+  // これまでに答えた数（姿）と、人事が教えた答え。読めなくても答えは止めない（ひよこのまま・教えた答えなし）。
+  const [answered, lessons] = await Promise.all([countAnswered(), taughtLessons()]);
+  const taught = lessonsText(lessons);
+
+  // 回答資料と決まりは毎回同じなので、キャッシュする（2回目からの読み込みが安くなる）。
+  // 人事が教えた答えは、教えたときだけ変わるので、その後ろでキャッシュする。ページの一言といまの姿は毎回変わるので、いちばん後ろ。
   const system: Anthropic.Beta.BetaTextBlockParam[] = [
     { type: 'text', text: SYSTEM_TEXT, cache_control: { type: 'ephemeral' } },
-    { type: 'text', text: pageNote(page === 'site' ? null : PAGES[page]) },
+    ...(taught ? [{ type: 'text' as const, text: taught, cache_control: { type: 'ephemeral' as const } }] : []),
+    {
+      type: 'text',
+      text: pageNote(page === 'site' ? null : PAGES[page]) + (answered === null ? '' : '\n' + growthNote(growthOf(answered))),
+    },
   ];
   const messages: Anthropic.Beta.BetaMessageParam[] = norm.messages.map((m) => ({ role: m.role, content: m.content }));
 
@@ -120,6 +134,7 @@ export async function POST(req: Request) {
   const encoder = new TextEncoder();
   let full = '';
   let usageLog = '';
+  let failed = false; // 断った・うまく答えられなかった（数えない）
   const lastUser = norm.messages[norm.messages.length - 1].content;
 
   const rs = new ReadableStream<Uint8Array>({
@@ -138,11 +153,18 @@ export async function POST(req: Request) {
             send(ev.delta.text);
           } else if (ev.type === 'message_delta') {
             usageLog += ` out=${ev.usage.output_tokens}`;
-            if ((ev.delta.stop_reason as string | null) === 'refusal') send((full ? '\n\n' : '') + REFUSALS.refusal);
+            if ((ev.delta.stop_reason as string | null) === 'refusal') {
+              failed = true;
+              send((full ? '\n\n' : '') + REFUSALS.refusal);
+            }
           }
         }
-        if (!full) send(REFUSALS.error);
+        if (!full) {
+          failed = true;
+          send(REFUSALS.error);
+        }
       } catch (e) {
+        failed = true;
         send((full ? '\n\n' : '') + (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError ? REFUSALS.busy : REFUSALS.error));
         try {
           console.error('[RECRUIT_CHAT] error', e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : String(e));
@@ -152,18 +174,27 @@ export async function POST(req: Request) {
           console.log('[RECRUIT_CHAT]', `page=${page}`, `model=${MODEL}`, usageLog);
         } catch {}
         // どんな質問が来ているかを、会話ログ（スプレッドシート）に残す。答えの改善と、よくある質問の見直しに使う。
-        try {
-          await logInteraction(
+        // 答えられた質問は数え（ショウが育つ）、資料に無くて答えられなかった質問は、人事が教える質問として残す。
+        const unknown = !failed && isUnknownAnswer(full);
+        await Promise.all([
+          logInteraction(
             { user: '採用サイトの訪問者', campus: '採用チャット', input: `[採用チャット:${page}] ${lastUser}`, output: full },
             { timeoutMs: 3000 },
-          );
-        } catch {}
+          ).catch(() => {}),
+          failed ? Promise.resolve() : recordAnswer({ page, unknown, question: lastUser, aiAnswer: full }).catch(() => {}),
+        ]);
         controller.close();
       }
     },
   });
 
   return new Response(rs, {
-    headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' },
+    headers: {
+      ...cors,
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Accel-Buffering': 'no',
+      ...(answered === null ? {} : { 'X-Sho-Answered': String(answered) }),
+    },
   });
 }
