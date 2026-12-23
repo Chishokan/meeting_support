@@ -57,7 +57,8 @@
   - 生徒数（月末・昨年同月）と入会（実績・昨年同月）は、ポップアップで小2〜高3の学年別に今年・昨年を並べて入れ、画面には合計を出す。目標は合計を直接入力
     （内訳は隠し項目 studentsByGrade / studentsLastByGrade / enrollByGrade / enrollLastByGrade としてシートの末尾の列に保存）
   - 総務・人事・支援・管理は校舎の代わりにグループ（管理・支援・経理）を選び、月次は「数値報告（自由記述）」1項目だけ（NO_STUDENT_DEPTS・freeNumbers。項目の出し分けは fieldsFor）
-  - 「イベント等」欄に部門ごとに必ず入れてもらう数値は EVENT_GUIDES（RED個別：中3県一斉模試・中3パック受講数／小中等部：模試。いずれも今年／昨年）
+  - 週礼の表がある部門（いまは RED個別）の月次は、教室を選ぶと「生徒数」の「月末」と「目標」に、対象月の月末まででいちばん新しい週礼の表の人数と予算がはじめから入る（lib/numberDefaults.ts、app/api/numbers/students）
+  - 「イベント等」欄に部門ごとに必ず入れてもらう数値は EVENT_GUIDES（RED個別：講習生／小中等部：模試。いずれも今年／昨年）
   - 校舎の選択肢は CAMPUSES_BY_DEPT に並べる（無い部門は校舎名の自由入力欄になる）
   - 入力は スプレッドシート「月次数値」「講習数値」へ1行ずつ記録（apps_script/Code.gs の saveNumberReport_ / listNumberReports_）。
     旧「夏期数値」シートは読み書きしない（2026年夏までの記録として残す）
