@@ -158,7 +158,7 @@ test('キャラクター：指示に名前と人柄が入り、窓（widget.js�
   assert.ok(a.includes('人のふりはしない'), 'AIであることを隠さない');
   // 人柄は答え方の決まりより前に置き、決まり（資料にないことは答えない など）はそのまま残す
   assert.ok(a.indexOf('## あなたのキャラクター') < a.indexOf('## 答え方の決まり'));
-  assert.ok(a.includes('下の【回答資料】に書いてあることだけで答える'));
+  assert.ok(a.includes('下の【回答資料】（と、あれば【人事が教えたこと】）に書いてあることだけで答える'));
   const widget = readFileSync(path.join(process.cwd(), 'public', 'recruit-chat', 'widget.js'), 'utf8');
   assert.ok(widget.includes(`name: '${CHARACTER.name}'`), '窓の名前と指示の名前をそろえる');
   assert.ok(widget.includes('<span>AIに質問</span>'), 'ボタンの言葉は人事ブログで紹介した「AIに質問」のまま');

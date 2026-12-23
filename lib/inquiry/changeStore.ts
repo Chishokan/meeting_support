@@ -1,4 +1,4 @@
-// 問合せ管理「変更の申請」の保存・取得。サーバ専用。表は supabase/migrations/0012_inquiry_changes.sql。
+// 問合せ管理「変更の申請」の保存・取得。サーバ専用。表は supabase/migrations/0013_inquiry_changes.sql。
 // 決まり（種類・計算・状態）は lib/inquiry/changes.ts。
 //
 // 本番・dev：Supabase。手元（Supabase の設定が無く、本番ビルドでない）：.data/inquiry-changes.json（git には入れない）。
