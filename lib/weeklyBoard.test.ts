@@ -215,3 +215,32 @@ test('startingBoards: アプリに保存した前の週のほうが新しけれ�
   // 写した表の無い部門・何も無いとき
   assert.deepEqual(startingBoards(null, [], '2026-12-15'), { prev: null, init: null });
 });
+
+// ---- 数値報告の生徒数のはじめの値 ----
+import { latestStudents } from './weeklyBoard.ts';
+
+test('latestStudents: 教室ごとに、月末までの会議でいちばん新しい人数を選ぶ', () => {
+  const seeds = seedWeeks('RED個別');
+  const rows = [
+    { campus: '大野教室', day: '2027-01-05', data: { grades: { 中3: '40' } } },
+    { campus: '大野教室', day: '2026-12-15', data: { grades: { 中3: '25', 中2: '3' } } },
+    { campus: '大野教室', day: '2026-12-22', data: { grades: { 中3: '26', 中2: '3' }, budget: '36' } },
+    { campus: '京町教室', day: '2026-12-22', data: { grades: {}, memo: '人数はまだ' } },
+    { campus: '日野教室', day: '', data: { grades: { 中3: '9' } } },
+    { campus: '佐々教室', day: '2026-12-07', data: { grades: { 中3: '12' } } },
+  ];
+  const r = latestStudents('RED個別', rows, seeds, '2026-12-31');
+  assert.deepEqual(r['大野教室'], { day: '2026-12-22', grades: { 中3: '26', 中2: '3' }, total: 29, budget: '36' });
+  // 人数の無い行・開催日の読めない行は使わず、写した週（12/8）に戻る
+  assert.equal(r['京町教室'].day, '2026-12-08');
+  assert.equal(r['日野教室'].day, '2026-12-08');
+  // 写した週と同じ週に保存した表があれば、保存したほう
+  assert.deepEqual([r['佐々教室'].day, r['佐々教室'].total], ['2026-12-07', 12]);
+  assert.equal(r['西海大島教室'].total, 46);
+  assert.equal(r['西海大島教室'].budget, '48');
+  // 予算が空欄の表なら、予算は空（前の週の予算は使わない）
+  assert.equal(r['佐々教室'].budget, '');
+  // 月末より後の会議は使わない。表が無い月・部門は空
+  assert.deepEqual(latestStudents('RED個別', rows, seeds, '2026-11-30'), {});
+  assert.deepEqual(latestStudents('小中等部', rows, [], '2026-12-31'), {});
+});

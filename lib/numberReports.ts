@@ -121,8 +121,8 @@ function gradeField(key: string, label: string): NumberField {
 // 画面では入力欄の上に案内を出し、template をひな形として入れられるようにする。
 export const EVENT_GUIDES: Record<string, { items: string; template: string }> = {
   RED個別: {
-    items: '中3県一斉模試（今年／昨年）・中3パック受講数（今年／昨年）',
-    template: '中3県一斉模試：今年 ○名 ／ 昨年 ○名\n中3パック受講数：今年 ○名 ／ 昨年 ○名',
+    items: '講習生（今年／昨年）',
+    template: '講習生：今年 ○名 ／ 昨年 ○名',
   },
   小中等部: {
     items: '模試（今年／昨年）',
