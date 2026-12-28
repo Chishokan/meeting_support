@@ -232,14 +232,18 @@ function str(v: unknown): string {
  * 選択肢に無い値は弾くのではなく「その他」扱いにせず、そのまま通す（旧データの移行値を壊さないため）。
  * ただし校舎・生徒氏名（または保護者名）・日付は必須。
  */
-export function validateInput(raw: unknown, fallbackYear: number): ValidationResult {
+/**
+ * opts.allowBlankDate … 問い合わせ日が空欄でも通す。HP フォームから既存の行へ追記するときだけ使う
+ * （旧シートから移した行には日付の無いものがあり、必須のままだと届いた申込が台帳にも申込履歴にも残らない）。
+ */
+export function validateInput(raw: unknown, fallbackYear: number, opts: { allowBlankDate?: boolean } = {}): ValidationResult {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const errors: string[] = [];
   const value = normalizeInput(r, fallbackYear);
 
   if (!value.campus) errors.push('校舎を選んでください。');
   if (!value.studentName && !value.guardianName) errors.push('生徒氏名（または保護者名）を入力してください。');
-  if (!value.date) errors.push('問い合わせ日を入力してください。');
+  if (!value.date && !opts.allowBlankDate) errors.push('問い合わせ日を入力してください。');
 
   if (r.no != null && str(r.no) !== '') {
     const n = Number(r.no);
