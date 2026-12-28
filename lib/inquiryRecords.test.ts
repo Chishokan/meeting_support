@@ -15,6 +15,7 @@ import {
   normalizePhone,
   rebaseDraft,
   statsByGrade,
+  validateInput,
   type InquiryInput,
   type InquiryRecord,
 } from './inquiryRecords.ts';
@@ -152,4 +153,16 @@ test('addDays・daysSince: 月またぎも数える', () => {
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
   assert.equal(daysSince('2026-09-30', '2026-10-20'), 20);
   assert.equal(daysSince('5/21.6/29', '2026-10-20'), null);
+});
+
+// ---- 入力の検証 ----------------------------------------------------------------
+
+test('問い合わせ日は必須。HP フォームの追記のときだけ、日付の無い行も通す', () => {
+  const input = { ...emptyInput('県中'), studentName: 'テスト 太郎' };
+  const strict = validateInput(input, 2026);
+  assert.deepEqual(strict.ok ? [] : strict.errors, ['問い合わせ日を入力してください。']);
+  const loose = validateInput(input, 2026, { allowBlankDate: true });
+  assert.equal(loose.ok && loose.value.date, '');
+  // ほかの必須項目は、追記のときも見る
+  assert.equal(validateInput({ ...input, studentName: '' }, 2026, { allowBlankDate: true }).ok, false);
 });

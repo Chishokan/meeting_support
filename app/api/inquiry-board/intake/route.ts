@@ -146,7 +146,8 @@ async function handle(req: Request): Promise<Response> {
     return Response.json({ ok: true, action: 'skip', reason: decision.reason });
   }
 
-  const v = validateInput(decision.input, fiscalPeriod().startYear);
+  // 追記先の行に問い合わせ日が無くても（旧シートから移した行）、申込は落とさず受け取る。日付は空欄のまま残す
+  const v = validateInput(decision.input, fiscalPeriod().startYear, { allowBlankDate: decision.action === 'append' });
   if (!v.ok) return Response.json({ ok: false, reason: 'invalid', errors: v.errors }, { status: 400 });
 
   if (decision.action === 'append') {
