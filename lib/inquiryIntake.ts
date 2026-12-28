@@ -111,6 +111,16 @@ const GUARDIAN_WORD = /(parent|guardian|hogosha|保護者)/;
 // 備考に残す対象から外すキー（技術的なもの・同意チェック・既に別の形で使うもの）
 const EXTRA_SKIP = /^(token|form|formname|formtitle|submissionid|id|entryid|formidentry|wpcf7.*|_.*|.*consent.*|.*acceptance.*|.*recaptcha.*|.*honeypot.*|yourconsent|privacy|同意.*|個人情報.*)$/;
 
+/**
+ * 名前だけでは中身が決められない項目。値が学年・校舎として読めるときだけ、空のままの欄に使う。
+ * （おはよう勉強会・模試などのフォームは、学年が your-select、受講校舎が your-chishokan で届く）
+ * 申込履歴の備考にも要るので、読み取っても備考からは外さない。
+ */
+const BY_VALUE: { key: 'grade' | 'campus'; name: string; ok: (v: string) => boolean }[] = [
+  { key: 'grade', name: 'your-select', ok: (v) => /^[小中高][１-６]$/.test(matchGrade(v)) },
+  { key: 'campus', name: 'your-chishokan', ok: (v) => !!matchCampus(v) },
+];
+
 export function readFields(payload: IntakePayload): IntakeFields {
   const lookup = new Map<string, { raw: string; v: unknown }>();
   for (const [k, v] of Object.entries(payload)) {
@@ -142,6 +152,11 @@ export function readFields(payload: IntakePayload): IntakeFields {
       used.add(nk);
       break;
     }
+  }
+
+  for (const rule of BY_VALUE) {
+    const val = text(lookup.get(normKey(rule.name))?.v);
+    if (!out[rule.key] && rule.ok(val)) out[rule.key] = val;
   }
 
   // どれにも当たらなかった項目は捨てずに備考へ（受験希望日・希望日時 など。フォームの項目名もここで分かる）
