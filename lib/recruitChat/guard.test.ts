@@ -172,3 +172,10 @@ test('回答資料：アルバイトのマイカー通勤の上限は、雇用�
   assert.ok(caps.length > 0, 'マイカー通勤の上限の行がある');
   for (const c of caps) assert.equal(c, '4,000');
 });
+
+test('回答資料：学生講師の勤務の回数は「週1回から相談できる」（ネクスタも同じ）', () => {
+  // 2026-12-29 人事の決定：採用サイトのよくある質問とネクスタの応募条件を「週1回から」に直した
+  const src = readFileSync(path.join(process.cwd(), 'lib', 'recruitChat', 'answerSource.md'), 'utf8');
+  assert.ok(src.includes('週に何回：週1回から週5回など'));
+  assert.ok(!/週[3３]回以上/.test(src), '「週3回以上」は残っていない');
+});
